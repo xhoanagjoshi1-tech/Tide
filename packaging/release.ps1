@@ -11,7 +11,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $publish 'Tide.exe'))) { throw 'Tide
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Path (Join-Path $stage 'publish') -Force | Out-Null
 Copy-Item -Path (Join-Path $publish '*') -Destination (Join-Path $stage 'publish') -Recurse -Force
-foreach ($script in @('install.ps1','start-tide.ps1','stop-tide.ps1','uninstall.ps1')) {
+foreach ($script in @('Setup.cmd','install.ps1','start-tide.ps1','stop-tide.ps1','uninstall.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination $stage -Force
 }
 Copy-Item -LiteralPath (Join-Path $repo 'README.md') -Destination (Join-Path $stage 'README.md') -Force

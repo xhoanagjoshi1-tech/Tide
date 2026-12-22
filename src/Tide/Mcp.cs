@@ -19,7 +19,7 @@ static class Mcp
             var method = (string?)msg?["method"];
             object? result = method switch
             {
-                "initialize" => new { protocolVersion = (string?)msg?["params"]?["protocolVersion"] ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = "0.2" } },
+                "initialize" => new { protocolVersion = (string?)msg?["params"]?["protocolVersion"] ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = "0.2.1" } },
                 "ping" => new { },
                 "tools/list" => new { tools = new object[] {
                     Tool("search_memory", "Kërkon në kapjet e arkivit Tide.", new { query = new { type="string", description="Fjalët për kërkim" }, since = new { type="string", description="Data fillestare yyyy-MM-dd" } }, new[]{"query"}),

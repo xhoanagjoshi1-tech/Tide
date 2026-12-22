@@ -13,6 +13,22 @@ Copy-Item -Path (Join-Path $source '*') -Destination $target -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-tide.ps1') -Destination $target -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'stop-tide.ps1') -Destination $target -Force
 
+$dataDir = Join-Path $env:LOCALAPPDATA 'Tide'
+$appsFile = Join-Path $dataDir 'apps.txt'
+New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
+if (-not (Test-Path -LiteralPath $appsFile)) {
+    Write-Host 'Shkruaj aplikacionet që Tide lejohet të arkivojë, të ndara me presje.'
+    Write-Host 'Shembuj procesesh: msedge, chrome, firefox, code, slack'
+    $apps = Read-Host 'Aplikacionet'
+    $entries = @($apps -split ',' | ForEach-Object { $_.Trim() -replace '\.exe$','' } | Where-Object { $_ })
+    if ($entries.Count -gt 0) {
+        Set-Content -LiteralPath $appsFile -Value $entries -Encoding utf8
+    } else {
+        Set-Content -LiteralPath $appsFile -Value '# Add allowed process names here, one per line.' -Encoding utf8
+        Write-Host 'Nuk u zgjodh asnjë aplikacion; mund ta plotësosh apps.txt më vonë.'
+    }
+}
+
 $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Tide'
 New-Item -ItemType Directory -Path $startMenu -Force | Out-Null
 $shell = New-Object -ComObject WScript.Shell
@@ -31,4 +47,7 @@ if ($AutoStart) {
     $shortcut.WorkingDirectory = $target
     $shortcut.Save()
 }
-Write-Host "Tide u instalua te $target. Hape 'Nis Tide' nga Start Menu."
+Write-Host 'Tide u instalua. Po hap panelin lokal…'
+$startScript = Join-Path $target 'start-tide.ps1'
+$arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$startScript`""
+Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $arguments -WorkingDirectory $target -WindowStyle Hidden

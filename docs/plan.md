@@ -57,7 +57,7 @@ Krijo publikim të vetëm, self-contained për Windows x64:
 dotnet publish src/Tide/Tide.csproj -p:PublishProfile=win-x64
 ```
 
-Pastaj ekzekuto `packaging/install.ps1`. Instalimi shkon te `%LOCALAPPDATA%\Programs\Tide` dhe krijon hyrjet Start Menu për nisje/ndalim. Nisja automatike është opsionale: `packaging/install.ps1 -AutoStart`. `packaging/uninstall.ps1` heq aplikacionin dhe lë arkivin te `%LOCALAPPDATA%\Tide`.
+Për instalim nga release-i, shpaketo ZIP-in dhe hape `Setup.cmd`. Ai pyet cilat procese lejohen, instalon aplikacionin për përdoruesin aktual, krijon hyrjet Start Menu dhe nis panelin. Instalimi nuk kërkon privilegje administratori. Nisja automatike në hyrje mbetet opsionale: `install.ps1 -AutoStart`. `uninstall.ps1` heq aplikacionin dhe lë arkivin te `%LOCALAPPDATA%\Tide`.
 
 ## Gjendja dhe kufijtë
 
