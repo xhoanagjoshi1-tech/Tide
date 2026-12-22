@@ -23,7 +23,8 @@ switch (args.FirstOrDefault())
             catch (Exception e) { Console.Error.WriteLine(e.Message); }
             Thread.Sleep(5000);
         }
-    case "search": store.Search(string.Join(' ', args.Skip(1))); break;
+    case "search": Console.WriteLine(store.Search(string.Join(' ', args.Skip(1)))); break;
+    case "mcp": Mcp.Run(store); break;
     case "wipe": store.Wipe(); Console.WriteLine("Memoria u fshi."); break;
     default: Console.WriteLine("Perdorimi: tide capture | search <fjale> | wipe"); break;
 }

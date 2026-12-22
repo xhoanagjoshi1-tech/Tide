@@ -29,17 +29,19 @@ class Store : IDisposable
         Run("INSERT INTO memory VALUES (datetime('now','localtime'), $p0, $p1, $p2)", app, title, body)
             .ExecuteNonQuery();
 
-    public void Search(string query)
+    public string Search(string query, string since = "")
     {
-        var match = string.Join(" ", query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        var match = string.Join(" OR ", query.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
-        if (match == "") return;
+        if (match == "") return "Shkruaj nje fjale.";
         using var r = Run("""
-            SELECT at, app, title, snippet(memory, 3, '[', ']', '...', 20)
-            FROM memory WHERE memory MATCH $p0 ORDER BY rank LIMIT 10
-            """, match).ExecuteReader();
+            SELECT at, app, title, snippet(memory, 3, '[', ']', '...', 64)
+            FROM memory WHERE memory MATCH $p0 AND at >= $p1 ORDER BY rank LIMIT 10
+            """, match, since).ExecuteReader();
+        var results = new List<string>();
         while (r.Read())
-            Console.WriteLine($"{r.GetString(0)} | {Category(r.GetString(1))} | {r.GetString(1)} | {r.GetString(2)}\n  {r.GetString(3)}\n");
+            results.Add($"{r.GetString(0)} | {Category(r.GetString(1))} | {r.GetString(1)} | {r.GetString(2)}\n  {r.GetString(3)}");
+        return results.Count == 0 ? "Asnje rezultat." : string.Join("\n\n", results);
     }
 
     public void Wipe() => Run("DELETE FROM memory; VACUUM;").ExecuteNonQuery();
