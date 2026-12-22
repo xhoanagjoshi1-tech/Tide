@@ -1,0 +1,78 @@
+@page
+@model PricingModel
+@{
+    ViewData["Title"] = "Planet";
+}
+@Html.AntiForgeryToken()
+<div class="text-center mb-5">
+    <p class="eyebrow">PLANE TIDE</p>
+    <h1>Memoria jote, në ritmin tënd.</h1>
+    <p class="lead">Arkivi personal ruhet lokalisht. Llogaria menaxhon planin dhe licencën.</p>
+    <div class="btn-group mt-3" role="group" aria-label="Periudha e faturimit">
+        <button class="btn btn-outline-dark active" type="button" data-period="month">Mujore</button>
+        <button class="btn btn-outline-dark" type="button" data-period="year">Vjetore</button>
+    </div>
+</div>
+<div class="row g-4">
+@foreach (var plan in Model.Plans)
+{
+    <div class="col-md-6 col-xl-3">
+        <article class="card h-100 border-0 shadow-sm plan-card">
+            <div class="card-body p-4 d-flex flex-column">
+                <h2 class="h4">@plan.Name</h2>
+                <p class="text-secondary flex-grow-1">@plan.Description</p>
+                <div class="fs-3 fw-semibold mb-3 price" data-month="@plan.MonthlyPrice" data-year="@plan.YearlyPrice">
+                    @(string.IsNullOrWhiteSpace(plan.MonthlyPrice) ? "Së shpejti" : plan.MonthlyPrice)
+                </div>
+                <ul class="list-unstyled small text-secondary">
+                @foreach (var feature in plan.Features) { <li class="mb-2">✓ @feature</li> }
+                </ul>
+                @if (plan.Key == "free")
+                {
+                    <a class="btn btn-dark w-100" asp-page="/Register">Krijo llogari falas</a>
+                }
+                else if (Model.SignedIn && !string.IsNullOrWhiteSpace(Model.PaddleClientToken) && !string.IsNullOrWhiteSpace(plan.MonthlyPriceId) && !string.IsNullOrWhiteSpace(plan.YearlyPriceId))
+                {
+                    <button class="btn btn-outline-dark w-100 buy-plan" data-plan="@plan.Key" data-month="@plan.MonthlyPriceId" data-year="@plan.YearlyPriceId">Zgjidh planin</button>
+                }
+                else if (!Model.SignedIn)
+                {
+                    <a class="btn btn-outline-dark w-100" asp-page="/Login" asp-route-returnUrl="/Pricing">Hyr për t’u abonuar</a>
+                }
+                else
+                {
+                    <button class="btn btn-outline-secondary w-100" disabled>Pagesat po konfigurohen</button>
+                }
+            </div>
+        </article>
+    </div>
+}
+</div>
+<p class="text-center text-secondary small mt-4">Planet me pagesë do të hapin checkout të sigurt të Paddle. Tide nuk ruan të dhënat e kartës.</p>
+@section Scripts {
+@if (!string.IsNullOrWhiteSpace(Model.PaddleClientToken))
+{
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script>
+if ('@Model.PaddleEnvironment' === 'sandbox') Paddle.Environment.set('sandbox');
+Paddle.Initialize({ token: '@Model.PaddleClientToken' });
+const csrf = document.querySelector('input[name="__RequestVerificationToken"]').value;
+document.querySelectorAll('.buy-plan').forEach(button => button.addEventListener('click', async () => {
+  const billingInterval = document.querySelector('[data-period].active').dataset.period;
+  const priceId = button.dataset[billingInterval];
+  button.disabled = true;
+  try {
+    const response = await fetch('/billing/checkout-attempt', { method:'POST', headers:{'Content-Type':'application/json','X-CSRF-TOKEN':csrf}, body:JSON.stringify({planKey:button.dataset.plan,billingInterval}) });
+    const checkout = await response.json();
+    if (!response.ok) throw new Error(checkout.detail || checkout.error || 'Pagesa nuk u nis.');
+    Paddle.Checkout.open({ items:[{priceId,quantity:1}], customData:{tideCheckoutAttempt:checkout.attemptId}, settings:{ successUrl:window.location.origin+'/Account?checkout=complete' } });
+  } catch (error) { alert(error.message); }
+  finally { button.disabled = false; }
+}));
+document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
+  document.querySelectorAll('[data-period]').forEach(x => x.classList.toggle('active', x === button));
+  document.querySelectorAll('.price').forEach(x => x.textContent = x.dataset[button.dataset.period] || 'Së shpejti');
+}));
+</script>
+}
+}

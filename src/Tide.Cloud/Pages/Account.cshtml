@@ -1,0 +1,37 @@
+@page
+@model AccountModel
+@{
+    ViewData["Title"] = "Llogaria";
+}
+<p class="eyebrow">LLOGARIA JOTE</p>
+<h1>Përshëndetje</h1>
+<p class="lead">@Model.Email</p>
+<div class="row g-4 mt-2">
+    <div class="col-lg-6">
+        <section class="card border-0 shadow-sm h-100"><div class="card-body p-4">
+            <p class="eyebrow">PLANI</p><h2 class="h3">@Model.Plan.Name</h2>
+            @if (Model.Subscription is null) { <p class="text-secondary">Nuk ka abonim aktiv të lidhur.</p> }
+            else { <p>Statusi: <strong>@Model.Subscription.Status</strong></p><p class="text-secondary">Faturimi: @Model.Subscription.BillingInterval</p> }
+            <a class="btn btn-dark" asp-page="/Pricing">Shiko planet</a>
+            @if (Model.Subscription?.Status == "active")
+            {
+                <button class="btn btn-link mt-2" id="manageBilling">Menaxho pagesat dhe faturat</button>
+                @Html.AntiForgeryToken()
+            }
+        </div></section>
+    </div>
+    <div class="col-lg-6">
+        <section class="card border-0 shadow-sm h-100"><div class="card-body p-4">
+            <p class="eyebrow">PAJISJET</p><h2 class="h3">@Model.Devices.Count pajisje</h2>
+            @if (Model.Devices.Count == 0) { <p class="text-secondary">Tide Desktop do të shfaqet këtu pasi të lidhet me këtë llogari.</p> }
+            else { <ul class="list-group list-group-flush">@foreach (var device in Model.Devices) { <li class="list-group-item px-0">@device.DeviceName <span class="text-secondary">· @(device.Revoked ? "çaktivizuar" : "aktive")</span></li> }</ul> }
+        </div></section>
+    </div>
+</div>
+<p class="text-secondary small mt-4">Arkivi, kërkimet dhe kapjet e ekranit qëndrojnë në kompjuterin tënd; nuk shfaqen në portalin e llogarisë.</p>
+@section Scripts {
+<script>
+const billingButton=document.getElementById('manageBilling');
+if(billingButton) billingButton.onclick=async()=>{billingButton.disabled=true;try{const csrf=document.querySelector('input[name="__RequestVerificationToken"]').value;const r=await fetch('/billing/portal',{method:'POST',headers:{'X-CSRF-TOKEN':csrf}});const data=await r.json();if(!r.ok)throw Error(data.detail||data.error||'Portali i pagesave nuk është gati.');location.href=data.url}catch(e){alert(e.message);billingButton.disabled=false}};
+</script>
+}

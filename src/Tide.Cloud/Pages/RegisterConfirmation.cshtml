@@ -1,0 +1,10 @@
+@page
+@model RegisterConfirmationModel
+@{
+    ViewData["Title"] = "Verifiko emailin";
+}
+<section class="auth-card card border-0 shadow-sm mx-auto"><div class="card-body p-4 p-md-5 text-center">
+    <p class="eyebrow">NJË HAP I FUNDIT</p><h1 class="h2">Kontrollo emailin</h1>
+    <p class="text-secondary">Dërguam një lidhje verifikimi te <strong>@Model.Email</strong>. Hape lidhjen për të hyrë në llogari.</p>
+    <a class="btn btn-outline-dark" asp-page="/Login">Kthehu te hyrja</a>
+</div></section>

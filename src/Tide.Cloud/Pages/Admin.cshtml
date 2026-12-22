@@ -1,0 +1,18 @@
+@page
+@model AdminModel
+@{
+    ViewData["Title"] = "Administrimi";
+}
+<p class="eyebrow">TIDE · ADMIN</p>
+<h1>Kontrolli i platformës</h1>
+<div class="row g-3 my-3">
+    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-secondary">Llogari</div><strong class="fs-2">@Model.TotalUsers</strong></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-secondary">Email i verifikuar</div><strong class="fs-2">@Model.VerifiedUsers</strong></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-secondary">Abonime aktive</div><strong class="fs-2">@Model.ActiveSubscriptions</strong></div></div></div>
+</div>
+<section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h4">Llogaritë e fundit</h2>
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Email</th><th>Verifikuar</th><th>Plan</th><th>Statusi</th></tr></thead><tbody>
+@foreach (var user in Model.RecentUsers) { <tr><td>@user.Email</td><td>@(user.EmailConfirmed ? "Po" : "Jo")</td><td>@user.Plan</td><td>@(user.Suspended ? "Pezulluar" : "Aktive")</td></tr> }
+</tbody></table></div>
+<p class="small text-secondary mb-0">Ky panel nuk lexon ose shfaq përmbajtjen e arkivave lokale.</p>
+</div></section>
