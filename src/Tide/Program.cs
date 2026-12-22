@@ -1,3 +1,5 @@
+using System.IO;
+
 using var store = new Store();
 
 switch (args.FirstOrDefault())
@@ -5,8 +7,15 @@ switch (args.FirstOrDefault())
     case "capture":
         CaptureLoop(store); break;
     case "daemon":
-        _ = Task.Run(() => LocalApi.Run());
-        CaptureLoop(store); break;
+        using (var shutdown = new CancellationTokenSource())
+        {
+            Console.CancelKeyPress += (_, e) => { e.Cancel = true; shutdown.Cancel(); };
+            _ = Task.Run(() => LocalApi.Run(shutdown));
+            CaptureLoop(store, shutdown.Token);
+            shutdown.Cancel();
+        }
+        break;
+    case "tray": Tray.Run(); break;
     case "search": Console.WriteLine(store.Search(string.Join(' ', args.Skip(1)))); break;
     case "open": Console.WriteLine(store.Open(args.ElementAtOrDefault(1) ?? "")); break;
     case "entities": Console.WriteLine(store.Entities(args.ElementAtOrDefault(1) ?? "")); break;
@@ -21,27 +30,31 @@ switch (args.FirstOrDefault())
     default: Console.WriteLine("Perdorimi: tide daemon | capture | search <fjale> | open <id> | entities [filter] | entity <name> | summarize <day|week> <yyyy-MM-dd|yyyy-Www> | time [nga] [deri] | mcp | wipe"); break;
 }
 
-static void CaptureLoop(Store store)
+static void CaptureLoop(Store store, CancellationToken cancellationToken = default)
 {
     Console.WriteLine("Tide po regjistron. Ctrl+C për ta ndalur.");
     var last = new Dictionary<string, string>();
-    while (true)
+    var pauseFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide", "paused.flag");
+    while (!cancellationToken.IsCancellationRequested)
     {
         try
         {
-            if (Capture.Read() is { } found)
+            if (!File.Exists(pauseFile))
             {
-                var (app, title, text) = found;
-                store.TrackActivity(app);
-                var key = app + "\0" + title;
-                if (last.GetValueOrDefault(key) != text)
+                if (Capture.Read() is { } found)
                 {
-                    if (store.Add(app, title, text)) Console.WriteLine($"+ {app}: {title}");
-                    last[key] = text;
+                    var (app, title, text) = found;
+                    store.TrackActivity(app);
+                    var key = app + "\0" + title;
+                    if (last.GetValueOrDefault(key) != text)
+                    {
+                        if (store.Add(app, title, text)) Console.WriteLine($"+ {app}: {title}");
+                        last[key] = text;
+                    }
                 }
             }
         }
         catch (Exception e) { Console.Error.WriteLine(e.Message); }
-        Thread.Sleep(5000);
+        if (cancellationToken.WaitHandle.WaitOne(5000)) break;
     }
 }

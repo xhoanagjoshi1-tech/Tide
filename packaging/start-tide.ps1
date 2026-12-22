@@ -6,6 +6,8 @@ $portFile = Join-Path $localData 'effective-port'
 
 $running = Get-CimInstance Win32_Process -Filter "Name = 'Tide.exe'" | Where-Object { $_.ExecutablePath -eq $exePath -and $_.CommandLine -match '\bdaemon\b' } | Select-Object -First 1
 if (-not $running) { Start-Process -FilePath $exePath -ArgumentList 'daemon' -WorkingDirectory $installDir -WindowStyle Hidden }
+$tray = Get-CimInstance Win32_Process -Filter "Name = 'Tide.exe'" | Where-Object { $_.ExecutablePath -eq $exePath -and $_.CommandLine -match '\btray\b' } | Select-Object -First 1
+if (-not $tray) { Start-Process -FilePath $exePath -ArgumentList 'tray' -WorkingDirectory $installDir -WindowStyle Hidden }
 
 for ($i = 0; $i -lt 30; $i++) {
     if (Test-Path -LiteralPath $portFile) {

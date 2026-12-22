@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Reflection;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 static class LocalApi
 {
@@ -11,7 +13,7 @@ static class LocalApi
     static readonly string TokenPath = Path.Combine(Root, "api-token");
     static readonly string PortPath = Path.Combine(Root, "effective-port");
 
-    public static async Task Run(CancellationToken cancellationToken = default)
+    public static async Task Run(CancellationTokenSource shutdown)
     {
         Directory.CreateDirectory(Root);
         if (!File.Exists(TokenPath)) File.WriteAllText(TokenPath, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), new UTF8Encoding(false));
@@ -26,17 +28,17 @@ static class LocalApi
         File.WriteAllText(PortPath, port.ToString(), new UTF8Encoding(false));
         Console.WriteLine($"Tide API dhe paneli lokal: http://127.0.0.1:{port}/");
         using var store = new Store();
-        while (!cancellationToken.IsCancellationRequested)
+        while (!shutdown.IsCancellationRequested)
         {
             HttpListenerContext context;
-            try { context = await listener.GetContextAsync().WaitAsync(cancellationToken); }
+            try { context = await listener.GetContextAsync().WaitAsync(shutdown.Token); }
             catch (OperationCanceledException) { break; }
-            await Handle(context, token, store);
+            await Handle(context, token, store, shutdown);
         }
         listener.Close();
     }
 
-    static async Task Handle(HttpListenerContext context, string token, Store store)
+    static async Task Handle(HttpListenerContext context, string token, Store store, CancellationTokenSource shutdown)
     {
         try
         {
@@ -54,6 +56,42 @@ static class LocalApi
             if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(req.Headers["Authorization"]?.Replace("Bearer ", "", StringComparison.OrdinalIgnoreCase) ?? ""), Encoding.UTF8.GetBytes(token)))
             { res.StatusCode = 401; await Write(res, new { error = "unauthorized" }); return; }
             var q = req.QueryString; var path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
+            if (path == "/setup/apps" && req.HttpMethod == "GET")
+            {
+                var known = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
+                    ["msedge"]="Microsoft Edge", ["chrome"]="Google Chrome", ["firefox"]="Firefox", ["brave"]="Brave",
+                    ["code"]="Visual Studio Code", ["devenv"]="Visual Studio", ["slack"]="Slack", ["ms-teams"]="Microsoft Teams",
+                    ["teams"]="Microsoft Teams (classic)", ["outlook"]="Outlook", ["winword"]="Word", ["excel"]="Excel",
+                    ["notepad"]="Notepad", ["discord"]="Discord", ["zoom"]="Zoom", ["idea64"]="IntelliJ IDEA"
+                };
+                var appFile = Path.Combine(Root, "apps.txt");
+                var selected = File.Exists(appFile) ? File.ReadAllLines(appFile).Select(x=>x.Trim()).Where(x=>x.Length>0 && !x.StartsWith('#')).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var running = Process.GetProcesses().Select(p=>{try{return p.ProcessName;}catch{return "";}}).Where(x=>x.Length>0).ToArray();
+                var apps = known.Keys.Union(running.Where(known.ContainsKey), StringComparer.OrdinalIgnoreCase).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(name=>new { name, label=known.GetValueOrDefault(name,name), selected=selected.Contains(name), running=running.Contains(name,StringComparer.OrdinalIgnoreCase) }).OrderBy(x=>x.label).ToArray();
+                await Write(res, new { apps, configured=selected.Count>0 }); return;
+            }
+            if (path == "/setup/apps" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                var apps = body.RootElement.GetProperty("apps").EnumerateArray().Select(x=>x.GetString()?.Trim() ?? "").Where(x=>Regex.IsMatch(x,@"^[a-zA-Z0-9_.-]{1,80}$")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                File.WriteAllLines(Path.Combine(Root,"apps.txt"),apps,new UTF8Encoding(false));
+                File.Delete(Path.Combine(Root,"paused.flag"));
+                await Write(res,new { message=$"U ruajtën {apps.Length} aplikacione." }); return;
+            }
+            if (path == "/control/state")
+            { await Write(res,new { paused=File.Exists(Path.Combine(Root,"paused.flag")), running=true }); return; }
+            if (path.StartsWith("/control/",StringComparison.Ordinal) && req.HttpMethod == "POST")
+            {
+                switch(path)
+                {
+                    case "/control/pause": File.WriteAllText(Path.Combine(Root,"paused.flag"),"1"); break;
+                    case "/control/resume": File.Delete(Path.Combine(Root,"paused.flag")); break;
+                    case "/control/stop": shutdown.Cancel(); break;
+                    default: res.StatusCode=404; await Write(res,new { error="not_found" }); return;
+                }
+                await Write(res,new { ok=true }); return;
+            }
             if (path == "/wiki/entity" && req.HttpMethod == "POST")
             {
                 using var body = await JsonDocument.ParseAsync(req.InputStream);

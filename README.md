@@ -5,10 +5,11 @@ Tide is a local-first activity archive for Windows. It captures visible text fro
 ## Install the Windows prototype
 
 1. Download and extract `Tide-win-x64.zip` from a release.
-2. Double-click `Setup.cmd`. It asks which apps Tide may archive, installs per-user without administrator access, starts Tide, and opens the local dashboard.
-3. Use **Ndalo Tide** from the Start Menu when you want to stop capture.
+2. Double-click `Setup.cmd`. It installs Tide per-user without administrator access, starts it, and opens the local dashboard.
+3. In the **Kapja** tab, choose the apps Tide may archive and save. Tide then captures only those apps.
+4. Use the Tide icon near the Windows clock to pause/resume capture, open the dashboard, or stop Tide.
 
-The allowed app names are process names without `.exe`, for example `msedge`, `chrome`, `code`, or `slack`. You can change them later in `%LOCALAPPDATA%\Tide\apps.txt`.
+The dashboard shows common apps with friendly names and detects supported apps that are running. You can also enter another process name. The selection can be changed later in `%LOCALAPPDATA%\Tide\apps.txt`.
 
 The archive stays in `%LOCALAPPDATA%\Tide\tide.db`. To remove the app while keeping the archive, run `packaging/uninstall.ps1`. To remove the archive itself, use `tide wipe` deliberately.
 

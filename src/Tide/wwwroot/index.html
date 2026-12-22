@@ -5,7 +5,7 @@
   <title>Tide · Arkivi yt</title>
   <style>
     :root{color-scheme:dark;--bg:#10151c;--panel:#18212b;--line:#2b3947;--ink:#edf3f7;--muted:#9aabb9;--accent:#78c8b3}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,sans-serif}input[type=checkbox]{min-width:0;accent-color:var(--accent)}
     header{padding:22px max(24px,calc((100vw - 1100px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
     header strong{font-size:22px;letter-spacing:.04em}header span{color:var(--muted)}main{max-width:1100px;margin:28px auto;padding:0 24px}
     nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 13px}
@@ -18,7 +18,13 @@
 <body>
   <header><strong>◉ TIDE</strong><span>Arkivi yt personal, lokalisht në këtë kompjuter</span></header>
   <main>
-    <nav><button class="active" data-view="search">Kërko</button><button data-view="entities">Entitetet</button><button data-view="chronicle">Përmbledhje</button><button data-view="activity">Aktiviteti</button></nav>
+    <nav><button class="active" data-view="search">Kërko</button><button data-view="setup">Kapja</button><button data-view="entities">Entitetet</button><button data-view="chronicle">Përmbledhje</button><button data-view="activity">Aktiviteti</button></nav>
+    <section id="setup" class="hidden">
+      <article class="card"><h2>Çfarë duhet të kujtojë Tide?</h2><p>Zgjidh aplikacionet që Tide lejohet të arkivojë. Kapja mund të pauzohet nga ikona Tide pranë orës së Windows-it.</p>
+        <div class="status" id="setupStatus">Po zbuloj aplikacionet…</div><div id="appChoices" class="grid"></div>
+        <div class="toolbar" style="margin-top:16px"><input id="customApp" placeholder="Emër procesi tjetër, p.sh. obsidian"><button id="saveApps">Ruaj përzgjedhjen</button></div>
+      </article>
+    </section>
     <section id="search">
       <div class="toolbar"><input id="query" placeholder="Kërko në kapjet e arkivit…"><button id="searchBtn">Kërko</button></div>
       <div class="status" id="searchStatus"></div><div id="results"></div>
@@ -48,12 +54,15 @@
     document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('main section').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.view));});
     document.getElementById('searchBtn').onclick=async()=>{const q=document.getElementById('query').value;const out=document.getElementById('results'),st=document.getElementById('searchStatus');st.textContent='Po kërkoj…';try{const d=await api(`/search?q=${encodeURIComponent(q)}`);const rows=d.results.split('\n\n').filter(Boolean);out.innerHTML=rows.map(row=>{const m=row.match(/^ID (\d+) \| ([^\n]*)\n\s*(.*)$/s);if(!m)return `<article class="card">${esc(row)}</article>`;return `<article class="card"><div class="meta">${esc(m[2])}<button data-id="${m[1]}">Hap kapjen</button></div>${esc(m[3])}<div class="full"></div></article>`}).join('');out.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{const d=await api(`/snapshots?ids=${b.dataset.id}`);b.parentElement.nextElementSibling.textContent=d.snapshots[0]});st.textContent=rows.length?`${rows.length} rezultate`:'Nuk u gjetën rezultate.'}catch(e){st.textContent=e.message}};
     document.getElementById('query').onkeydown=e=>{if(e.key==='Enter')document.getElementById('searchBtn').click()};
+    const loadAppChoices=async()=>{const d=await api('/setup/apps');document.getElementById('appChoices').innerHTML=d.apps.map(a=>`<label class="card" style="margin:0;cursor:pointer"><input type="checkbox" data-app="${esc(a.name)}" ${a.selected?'checked':''}> <strong>${esc(a.label)}</strong><div class="meta">${esc(a.name)}${a.running?' · po punon tani':''}</div></label>`).join('');document.getElementById('setupStatus').textContent=d.configured?`${d.apps.filter(a=>a.selected).length} aplikacione të lejuara.`:'Zgjidh të paktën një aplikacion për të nisur arkivimin.';if(!d.configured)document.querySelector('[data-view="setup"]').click()};
+    document.getElementById('saveApps').onclick=async()=>{const selected=[...document.querySelectorAll('[data-app]:checked')].map(x=>x.dataset.app);const custom=document.getElementById('customApp').value.trim().replace(/\.exe$/i,'');if(custom)selected.push(custom);const r=await fetch('/setup/apps',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({apps:[...new Set(selected)]})});const d=await r.json();document.getElementById('setupStatus').textContent=d.message;document.getElementById('customApp').value='';await loadAppChoices()};
     const loadEntities=async()=>{const st=document.getElementById('entityStatus');st.textContent='Po ngarkoj…';try{const d=await api(`/wiki/entities?q=${encodeURIComponent(document.getElementById('entityQuery').value)}`);st.textContent=d.entities.length?`${d.entities.length} entitete`:'Nuk ka entitete.';document.getElementById('entityResults').innerHTML=d.entities.map(x=>`<article class="card"><div class="meta">${esc(x.kind)} · ${x.snapshotCount} kapje · ${esc(x.firstSeen)} – ${esc(x.lastSeen)}</div><strong>${esc(x.name)}</strong>${x.summary?`<p>${esc(x.summary)}</p>`:''}<button data-entity="${esc(x.name)}">Kapjet e lidhura</button><div class="full"></div></article>`).join('');document.querySelectorAll('[data-entity]').forEach(b=>b.onclick=async()=>{const d=await api(`/wiki/page?slug=${encodeURIComponent(b.dataset.entity.replaceAll(' ','-'))}`);b.nextElementSibling.textContent=d.page})}catch(e){st.textContent=e.message}};
     document.getElementById('entityBtn').onclick=loadEntities;
     document.getElementById('saveEntity').onclick=async()=>{const st=document.getElementById('entityStatus');try{const r=await fetch('/wiki/entity',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('entityName').value,kind:document.getElementById('entityKind').value,summary:document.getElementById('entitySummary').value})});const d=await r.json();st.textContent=d.message||d.error;await loadEntities()}catch(e){st.textContent=e.message}};
     document.getElementById('summaryBtn').onclick=async()=>{const st=document.getElementById('summaryStatus');st.textContent='Po përgatis përmbledhjen…';try{const d=await api(`/chronicle?level=${document.getElementById('level').value}&period=${encodeURIComponent(document.getElementById('period').value)}`);document.getElementById('summary').textContent=d.summary;st.textContent=''}catch(e){st.textContent=e.message}};
     document.getElementById('timeBtn').onclick=async()=>{const st=document.getElementById('timeStatus');st.textContent='Po llogaris…';try{const d=await api(`/time/report?from=${document.getElementById('from').value}&to=${document.getElementById('to').value}`);document.getElementById('time').innerHTML=`<article class="card">${esc(d.report)}</article>`;st.textContent=''}catch(e){st.textContent=e.message}};
     const today=new Date(), iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);document.getElementById('period').value=iso(today);document.getElementById('from').value=iso(today);const tomorrow=new Date(today);tomorrow.setDate(today.getDate()+1);document.getElementById('to').value=iso(tomorrow);
+    loadAppChoices().catch(e=>document.getElementById('setupStatus').textContent=e.message);
   </script>
 </body>
 </html>
