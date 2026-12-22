@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <EmbeddedResource Include="wwwroot\index.html" />
   </ItemGroup>
 </Project>
