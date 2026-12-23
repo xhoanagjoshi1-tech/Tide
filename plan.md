@@ -1,10 +1,10 @@
 # Tide: arkiv personal lokal
 
-Tide arkivon tekstin që përdoruesi sheh në aplikacionet e zgjedhura dhe e bën të kërkueshëm lokalisht. Të dhënat ruhen në `%LOCALAPPDATA%\Tide\tide.db`.
+Tide arkivon tekstin që përdoruesi sheh në aplikacionet e zgjedhura dhe e bën të kërkueshëm lokalisht. Në macOS arkivi ndodhet te `~/Library/Application Support/Tide/tide.db`. Në Windows të dhënat ruhen në `%LOCALAPPDATA%\Tide\tide.db`.
 
 ## Rrjedha
 
-1. `tide capture` lexon dritaren aktive çdo pesë sekonda përmes Windows UI Automation.
+1. `tide capture` lexon dritaren aktive përmes Windows UI Automation ose macOS Accessibility, sipas intervalit të zgjedhur.
 2. Kapjet identike (app, titull dhe tekst) ruhen vetëm një herë. Kapjet e reja indeksohen në SQLite FTS5.
 3. Teksti i titujve dhe përmbajtjes përdoret për të lidhur kapjet me entitete të indeksuara.
 4. Aktiviteti grumbullohet sipas aplikacionit në intervale të shkurtra kur kapja vazhdon.
@@ -45,7 +45,7 @@ tide wipe
 
 `tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report` dhe `/recent-activity`.
 
-Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Ai lejon kërkimin dhe hapjen e kapjeve, shikimin e entiteteve, përmbledhjeve dhe kohës së gjurmuar.
+Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Për lidhjen me Google ose Microsoft ndiq [udhëzimet e hyrjes](README.md#dashboard-access). Pas hyrjes paneli lejon kërkimin dhe hapjen e kapjeve, shikimin e entiteteve, përmbledhjeve dhe kohës së gjurmuar.
 
 Serveri `tide mcp` përdor JSON-RPC përmes stdin/stdout. Ekspozon `search_memory`, `open_snapshot`, `list_entities`, `get_entity`, `save_entity`, `summarize_period` dhe `activity_report`.
 
@@ -54,7 +54,7 @@ Serveri `tide mcp` përdor JSON-RPC përmes stdin/stdout. Ekspozon `search_memor
 Krijo publikim të vetëm, self-contained për Windows x64:
 
 ```powershell
-dotnet publish src/Tide/Tide.csproj -p:PublishProfile=win-x64
+dotnet publish backend/Tide.csproj -p:PublishProfile=win-x64
 ```
 
 Për instalim nga release-i, shpaketo ZIP-in dhe hape `Setup.cmd`. Ai instalon aplikacionin për përdoruesin aktual, krijon hyrjet Start Menu dhe hap panelin lokal. Në skedën **Kapja**, zgjidh aplikacionet e lejuara me checkbox-e; nuk duhet futur emër procesi për aplikacionet e njohura. Ikona pranë orës së Windows-it ofron pauzë, vazhdim, hapje paneli dhe ndalim. Instalimi nuk kërkon privilegje administratori. Nisja automatike në hyrje mbetet opsionale: `install.ps1 -AutoStart`. `uninstall.ps1` heq aplikacionin dhe lë arkivin te `%LOCALAPPDATA%\Tide`.

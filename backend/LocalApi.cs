@@ -1,0 +1,200 @@
+using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Reflection;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+static class LocalApi
+{
+    static readonly string Root = Store.DataDirectory;
+    static readonly string TokenPath = Path.Combine(Root, "api-token");
+    static readonly string PortPath = Path.Combine(Root, "effective-port");
+
+    public static async Task Run(CancellationTokenSource shutdown, bool openPanel = false)
+    {
+        Directory.CreateDirectory(Root);
+        if (!File.Exists(Path.Combine(Root, "apps.txt")))
+            File.WriteAllText(Path.Combine(Root, "paused.flag"), "1");
+
+        var listener = new HttpListener();
+        var port = 3333;
+        while (true)
+        {
+            try { listener.Prefixes.Clear(); listener.Prefixes.Add($"http://127.0.0.1:{port}/"); listener.Start(); break; }
+            catch (HttpListenerException) { listener.Close(); port++; if (port > 3400) throw; listener = new HttpListener(); }
+        }
+        var auth = new DashboardAuth(port);
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        File.WriteAllText(TokenPath, token, new UTF8Encoding(false));
+        File.WriteAllText(PortPath, port.ToString(), new UTF8Encoding(false));
+        Console.WriteLine($"Tide API dhe paneli lokal: http://127.0.0.1:{port}/");
+        using var store = new Store();
+        if (openPanel) DesktopPanel.Open();
+        while (!shutdown.IsCancellationRequested)
+        {
+            HttpListenerContext context;
+            try { context = await listener.GetContextAsync().WaitAsync(shutdown.Token); }
+            catch (OperationCanceledException) { break; }
+            await Handle(context, token, store, shutdown, auth);
+        }
+        listener.Close();
+    }
+
+    static async Task Handle(HttpListenerContext context, string token, Store store, CancellationTokenSource shutdown, DashboardAuth auth)
+    {
+        try
+        {
+            var req = context.Request; var res = context.Response;
+            res.Headers["Cache-Control"] = "no-store";
+            res.Headers["Referrer-Policy"] = "no-referrer";
+            res.Headers["X-Content-Type-Options"] = "nosniff";
+            res.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'";
+            var q = req.QueryString; var path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
+            var asset = path switch {
+                "" or "/index.html" or "/auth/return/google" or "/auth/return/microsoft" => "index.html",
+                "/style.css" or "/app.js" or "/auth.js" => path[1..],
+                _ => null
+            };
+            if (asset != null)
+            {
+                using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Tide.UI." + asset)
+                    ?? throw new FileNotFoundException("Paneli i Tide nuk u gjet.");
+                res.ContentType = (Path.GetExtension(asset) switch {
+                    ".css" => "text/css", ".js" => "text/javascript", _ => "text/html"
+                }) + "; charset=utf-8";
+                res.ContentLength64 = stream.Length;
+                await stream.CopyToAsync(res.OutputStream);
+                res.Close();
+                return;
+            }
+            var header = req.Headers["Authorization"] ?? "";
+            var key = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..] : "";
+            if (path.StartsWith("/auth/", StringComparison.Ordinal))
+            {
+                object resultAuth;
+                try { resultAuth = await auth.Handle(req, path, key); }
+                catch (UnauthorizedAccessException) { res.StatusCode=401; resultAuth=new { error="unauthorized" }; }
+                catch (Exception) { res.StatusCode=400; resultAuth=new { error="auth_failed" }; }
+                await Write(res, resultAuth);
+                return;
+            }
+            if (!auth.Valid(key) && !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(token)))
+            { res.StatusCode = 401; await Write(res, new { error = "unauthorized" }); return; }
+            if (path == "/setup/apps" && req.HttpMethod == "GET")
+            {
+#if !WINDOWS
+                var running = Capture.Running();
+                var known = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
+                    ["com.apple.TextEdit"]="TextEdit", ["com.apple.Safari"]="Safari",
+                    ["com.google.Chrome"]="Google Chrome", ["com.microsoft.VSCode"]="Visual Studio Code",
+                    ["com.apple.Notes"]="Notes", ["org.mozilla.firefox"]="Firefox"
+                };
+                foreach (var id in running) known.TryAdd(id,id);
+#else
+                var known = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
+                    ["msedge"]="Microsoft Edge", ["chrome"]="Google Chrome", ["firefox"]="Firefox", ["brave"]="Brave",
+                    ["code"]="Visual Studio Code", ["devenv"]="Visual Studio", ["slack"]="Slack", ["ms-teams"]="Microsoft Teams",
+                    ["teams"]="Microsoft Teams (classic)", ["outlook"]="Outlook", ["winword"]="Word", ["excel"]="Excel",
+                    ["notepad"]="Notepad", ["discord"]="Discord", ["zoom"]="Zoom", ["idea64"]="IntelliJ IDEA"
+                };
+                var running = Process.GetProcesses().Select(p=>{try{return p.ProcessName;}catch{return "";}}).Where(x=>x.Length>0).ToArray();
+#endif
+                var appFile = Path.Combine(Root, "apps.txt");
+                var selected = File.Exists(appFile) ? File.ReadAllLines(appFile).Select(x=>x.Trim()).Where(x=>x.Length>0 && !x.StartsWith('#')).ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var apps = known.Keys.Union(selected, StringComparer.OrdinalIgnoreCase).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(name=>new { name, label=known.GetValueOrDefault(name,name), selected=selected.Contains(name), running=running.Contains(name,StringComparer.OrdinalIgnoreCase) }).OrderBy(x=>x.label).ToArray();
+                await Write(res, new { apps, configured=selected.Count>0, interval=CaptureSchedule.Interval, events=OperatingSystem.IsMacOS() }); return;
+            }
+            if (path == "/setup/apps" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                var apps = body.RootElement.GetProperty("apps").EnumerateArray().Select(x=>x.GetString()?.Trim() ?? "").Where(x=>Regex.IsMatch(x,@"^[a-zA-Z0-9_.-]{1,80}$")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                var interval = body.RootElement.TryGetProperty("interval", out var value) ? value.GetInt32() : CaptureSchedule.Interval;
+                if (interval is not (500 or 1000 or 5000))
+                { res.StatusCode=400; await Write(res,new { error="Interval i pavlefshëm" }); return; }
+                File.WriteAllLines(Path.Combine(Root,"apps.txt"),apps,new UTF8Encoding(false));
+                if (apps.Length == 0) File.WriteAllText(Path.Combine(Root,"paused.flag"),"1");
+                CaptureSchedule.Save(interval);
+                await Write(res,new { message=$"U ruajtën {apps.Length} aplikacione." }); return;
+            }
+            if (path == "/home" && req.HttpMethod == "GET")
+            {
+                if (!DateTime.TryParseExact(q["day"], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var day) || day > DateTime.Today)
+                { res.StatusCode=400; await Write(res, new {error="invalid_day"}); return; }
+                await Write(res, store.Home(day)); return;
+            }
+            if (path == "/tasks" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                var input=body.RootElement;
+                var ok=store.ChangeTask(input.GetProperty("action").GetString() ?? "",
+                    input.TryGetProperty("id",out var id) ? id.GetInt64() : 0,
+                    input.TryGetProperty("title",out var title) ? title.GetString()?.Trim() ?? "" : "");
+                if (!ok) res.StatusCode=400;
+                await Write(res,new {ok}); return;
+            }
+            if (path == "/control/state" || (path == "/control/resume" && req.HttpMethod == "POST"))
+            {
+                var file = Path.Combine(Root, "apps.txt");
+                var configured = File.Exists(file) && File.ReadLines(file).Any(line =>
+                    !string.IsNullOrWhiteSpace(line) && !line.StartsWith('#') &&
+                    (!OperatingSystem.IsMacOS() || line.Contains('.')));
+                var resume = path == "/control/resume";
+                var pause = Path.Combine(Root,"paused.flag");
+                var permitted = true;
+#if !WINDOWS
+                if (configured) permitted = Capture.HasPermission(resume);
+#endif
+                if (resume && configured && permitted) { File.Delete(pause); CaptureSchedule.Changed.Set(); }
+                await Write(res,new { ok=!resume || (configured && permitted), paused=File.Exists(pause), configured, permitted, running=true });
+                return;
+            }
+            if (path.StartsWith("/control/",StringComparison.Ordinal) && req.HttpMethod == "POST")
+            {
+                switch(path)
+                {
+                    case "/control/pause": File.WriteAllText(Path.Combine(Root,"paused.flag"),"1"); CaptureSchedule.Changed.Set(); break;
+                    case "/control/stop": shutdown.Cancel(); break;
+                    default: res.StatusCode=404; await Write(res,new { error="not_found" }); return;
+                }
+                await Write(res,new { ok=true }); return;
+            }
+            if (path == "/wiki/entity" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                var root = body.RootElement;
+                var message = store.SaveEntity(root.GetProperty("name").GetString() ?? "", root.GetProperty("kind").GetString() ?? "topic", root.TryGetProperty("summary", out var s) ? s.GetString() ?? "" : "");
+                await Write(res, new { message }); return;
+            }
+            object result = path switch
+            {
+                "/health" => new { status="ok", service="tide" },
+                "/search" => new { query=q["q"] ?? "", results=store.Search(q["q"] ?? "", q["since"] ?? "") },
+                "/snapshots" => new { snapshots=(q["ids"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(store.Open).ToArray() },
+                "/wiki/search" => new { query=q["q"] ?? "", results=store.Entities(q["q"] ?? "") },
+                "/wiki/entities" => new { entities=store.ListEntities(q["q"] ?? "") },
+                "/wiki/page" => new { name=q["slug"] ?? "", page=store.Entity((q["slug"] ?? "").Replace('-', ' ')) },
+                "/chronicle" => new { level=q["level"] ?? "day", period=q["period"] ?? DateTime.Today.ToString("yyyy-MM-dd"), summary=store.Summarize(q["level"] ?? "day", q["period"] ?? DateTime.Today.ToString("yyyy-MM-dd")) },
+                "/time/report" => new { report=store.TimeReport(q["from"] ?? DateTime.Today.ToString("yyyy-MM-dd"), q["to"] ?? DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")) },
+                "/recent-activity" => new { report=store.TimeReport(DateTime.Now.AddMinutes(-(int.TryParse(q["minutes"], out var mins) ? mins : 30)).ToString("yyyy-MM-dd HH:mm:ss"), DateTime.Now.AddSeconds(1).ToString("yyyy-MM-dd HH:mm:ss")) },
+                _ => new { error="not_found" }
+            };
+            if (path is not ("/health" or "/search" or "/snapshots" or "/wiki/search" or "/wiki/entities" or "/wiki/page" or "/chronicle" or "/time/report" or "/recent-activity")) res.StatusCode = 404;
+            await Write(res, result);
+        }
+        catch (Exception e) { try { context.Response.StatusCode = 500; await Write(context.Response, new { error=e.Message }); } catch { } }
+    }
+
+    static async Task Write(HttpListenerResponse response, object value)
+    {
+        response.ContentType = "application/json; charset=utf-8";
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes);
+        response.Close();
+    }
+}

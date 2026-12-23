@@ -14,7 +14,7 @@ for ($i = 0; $i -lt 30; $i++) {
         $port = (Get-Content -LiteralPath $portFile -Raw).Trim()
         try {
             $health = Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 1
-            if ($health.StatusCode -eq 200) { Start-Process "http://127.0.0.1:$port/"; exit 0 }
+            if ($health.StatusCode -eq 200) { Start-Process -FilePath $exePath -ArgumentList 'panel' -WindowStyle Hidden; exit 0 }
         } catch { }
     }
     Start-Sleep -Milliseconds 500

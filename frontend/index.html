@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tide · Arkivi yt</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffcca6"/><stop offset=".6" stop-color="#ffe8bf"/><stop offset="1" stop-color="#ffe2be"/></linearGradient>
+  <linearGradient id="sea" x2=".15" y2="1"><stop stop-color="#ffba82"/><stop offset=".6" stop-color="#ff9063"/><stop offset="1" stop-color="#df6945"/></linearGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ff9b45"/><stop offset="1" stop-color="#ff5e29"/></linearGradient>
+  <symbol id="coast" viewBox="0 0 720 254" preserveAspectRatio="xMidYMax slice">
+    <path fill="url(#sky)" d="M0 0h720v254H0z"/>
+    <circle fill="#ffefce" cx="356" cy="129" r="103" opacity=".4"/>
+    <circle fill="url(#sun)" cx="356" cy="129" r="75"/>
+    <g fill="#fff5df" opacity=".77">
+      <path d="M31 74q45-7 81-5 16-13 50-8 34-28 66 2 30-1 37 7l64 4zM451 40q27-5 52-5 26-18 55-1 24-1 50 6zM210 111l50-4 14-4 52 8z"/>
+    </g>
+    <path fill="#f7b086" d="M0 107l127-21 62 21 34-1 24 9 41 5 42 21 56 3 48-18 17 1 35-17 32-4 17-12 48 4 80-31 57 8v83H0z"/>
+    <path fill="#e88a68" d="M0 77q40-1 83 29l29-2 49 19 30 3 29 12 45 2 32 9h106l71-15 35-1 56-17 18-1 47-27 90-24v100H0z"/>
+    <path fill="#b95e4c" d="M0 93l70 16 22 12 31 5 37 14 60 9H0zM720 80l-80 33-26 3-38 20-48 4-57 12h249z"/>
+    <path fill="url(#sea)" d="M0 149h720v105H0z"/>
+    <path fill="#ffe6ae" d="M281 149h151l-39 4 26 2-74 3 58 2-15 2 36 2-88 4 48 2-20 2 30 2-14 3-81 1 44-4-20-2 11-2-46-3 31-4-21-1 33-4-45-1 33-4zM301 183l91-3 18 3-60 2 32 3-72 2 38-4zM337 198l78-3-25 5-75 3zM284 209l72-4 36 3-72 3zM333 222l64-6-11 6z"/>
+    <path fill="#fff2cf" opacity=".8" d="M48 161h187l-98 3zm135 18l95-4-12 3zm240-10l174-3-65 4zm-18 22l76-4 33 1zm-264 14l109-7-23 4zm250 25l77-9 10 2z"/>
+    <g fill="#793e3b"><path d="M0 110l54 15 34 15 27 2 44 14 40 4H0zM720 108l-66 14-43 21-44 9-18 7 171-1z"/>
+    <path d="M170 58q11-5 20 4 3-10 15-11-11 6-14 16-9-8-21-9m50 21q8-3 14 3 3-6 11-7-8 4-10 11-8-6-15-7m222-16q9-2 15 4 5-9 14-8-11 5-13 12-5-5-16-8"/></g>
+    <g transform="translate(466 113)">
+      <path fill="#fff5db" d="M10 1L8 54h-35zM13 9l19 45H13z"/>
+      <path fill="#653838" d="M10 0h2v59h-2zM-32 57h69l-13 9h-42z"/>
+      <path fill="#eb6335" d="M10 1l-17 4 17 4z"/>
+    </g>
+    <path fill="#ffefcc" d="M403 181h114l-50 2z"/>
+    <path fill="#c75b40" d="M0 184q106 36 230 23T420 230q-166-11-229 24H0zm720-5q-34-1-118 24t-178 48h296z"/>
+    <path fill="#944538" d="M0 208q130 27 214 18t171 28H0zM720 197q-73 37-140 31t-141 26h281z"/>
+    <path fill="#572f30" d="M0 225q64-8 111 5t159 24H0zM720 225q-36-11-104 12l-88 17h192z"/>
+  </symbol>
+</defs>
+</svg>
+
+  <div id="login" class="card access" hidden>
+    <div class="scenery"><svg class="coast" viewBox="274 0 254 254" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#coast" width="720" height="254"/></svg></div><div class="loginBody"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#fa591b"/><path d="M6 19Q12 10 20 17T34 14M6 27Q12 18 20 25T34 22" fill="none" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Tide</div>
+    <h2>Mirë se erdhe</h2>
+    <p>Vazhdo te kujtesa jote personale.</p>
+    <button id="signIn" hidden></button>
+    <form id="unlock" hidden>
+      <label for="code">Kodi i konfigurimit</label>
+
+      <input type="password" id="code" autocomplete="current-password" required placeholder="Vendos kodin e konfigurimit">
+      <button>Vazhdo <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <input hidden id="setupFile" type="file" accept=".txt">
+      <button type="button" id="chooseFile">Zgjidh skedarin setup-code.txt</button>
+      <details class="help"><summary>Ku e gjej kodin?</summary>
+        <p id="fileHelp"></p>
+        <div class="path"><code id="codePath"></code><button id="copyPath" type="button" aria-label="Kopjo shtegun"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 8h11v13H9z M5 16H4V3h11v2"/></svg></button></div>
+        <small id="copied" role="status"></small>
+      </details>
+    </form>
+    <p id="loginError" role="alert"></p></div><div class="privacy"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>Arkivi ruhet vetëm në këtë pajisje</div>
+  </div>
+  <main hidden>
+    <header>
+      <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#fa591b"/><path d="M6 19Q12 10 20 17T34 14M6 27Q12 18 20 25T34 22" fill="none" stroke="white" stroke-width="3.3" stroke-linecap="round"/></svg>Tide</div>
+      <nav aria-label="Paneli kryesor">
+        <button class="active" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-9 10 9M5 9v12h14V9M10 21v-7h4v7"/></svg>Kryefaqja</button>
+        <button data-view="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg>Kujtesa</button>
+        <button data-view="entities"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6q3 0 3 3 0-3 3-3h6v15h-6q-3 0-3 2-1-2-3-2H3z M12 7v14"/></svg>Entitetet</button>
+        <button data-view="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7m8 7V4m8 16V9"/></svg>Aktiviteti</button>
+        <button data-view="chronicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4z M8 8h8M8 12h8M8 16h4"/></svg>Përmbledhje</button>
+        <button data-view="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Kapja</button>
+      </nav>
+      <div class="sideBottom">
+        <div class="sideHint"><strong>Tide për desktop</strong><p>Hap kërkimin nga çdo skedë e panelit.</p><kbd id="sideKey">⌘ K</kbd></div>
+        <div class="recorder">
+          <span id="recordStatus" role="status">Kapja</span>
+          <button id="recordButton" disabled>Nis</button>
+        </div>
+        <button data-view="account" id="profile"><span class="avatar">T</span><span>Llogaria<small>Arkiv lokal</small></span><span>›</span></button>
+      </div>
+    </header>
+    <div class="workspace">
+    <div class="content">
+    <section id="home">
+      <h1>Mirë se u ktheve.</h1>
+      <div id="homeError" role="alert"></div>
+      <div class="metrics">
+        <article class="feature">
+          <h3>Arkivi i Tide</h3>
+          <strong>Kujtesa jote</strong>
+          <p>Gjej çfarë ke parë ose lexuar.</p>
+          <button id="findMemory">Kërko në arkiv <span>→</span></button>
+        </article>
+        <article>
+          <h3>Ditë radhazi</h3>
+          <strong id="streak">—</strong>
+          <p>Ditët e njëpasnjëshme me aktivitet në këtë kompjuter.</p>
+        </article>
+        <article>
+          <h3>Gjithsej në arkiv</h3>
+          <strong id="total">—</strong>
+          <p>Kapje unike nga aplikacionet e zgjedhura.</p>
+        </article>
+      </div>
+      <article class="dayCard">
+        <div class="barHeading">
+          <h3><strong id="activeTime">—</strong> kohë aktive</h3>
+          <div class="stepper">
+            <button id="previousDay" aria-label="Dita e kaluar">‹</button>
+            <label><span id="dayLabel">Sot</span>⌄<input id="homeDate" type="date" aria-label="Zgjidh datën"></label>
+            <button id="nextDay" aria-label="Dita tjetër">›</button>
+          </div>
+        </div>
+        <div class="dayBody">
+          <div>
+            <div id="timeline" aria-label="Aktiviteti sipas orës"></div>
+            <div id="ticks"></div>
+            <div id="legend"></div>
+          </div>
+          <div class="dayText">
+            <p id="dayDescription"></p>
+            <button id="readDay">Shiko përmbledhjen</button>
+          </div>
+        </div>
+      </article>
+      <div class="lowerCards">
+        <article>
+          <div class="barHeading"><h3>Detyrat</h3><span id="taskCount"></span></div>
+          <div id="taskList"></div>
+          <form id="taskForm">
+            <button type="submit" aria-label="Shto detyrën">＋</button>
+            <input id="taskTitle" maxlength="240" placeholder="Detyrë e re" aria-label="Detyrë e re" required autocomplete="off">
+          </form>
+        </article>
+        <article>
+          <div class="barHeading"><h3>Kujtimet e fundit</h3><button id="viewMemories">Hap arkivin</button></div>
+          <div id="recent"></div>
+        </article>
+      </div>
+    </section>
+    <section id="account" class="hidden">
+      <h2>Llogaria</h2>
+      <p id="sessionInfo"></p>
+    <details id="connect" class="card" hidden>
+      <summary>Lidh llogarinë me Google ose Microsoft</summary>
+      <p>Hyrja e parë lidh këtë arkiv me një llogari. Zgjidh njërën nga mundësitë.</p>
+      <form id="google">
+        <label for="clientFile">Google · <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Krijo një klient Desktop app</a> dhe zgjidh skedarin JSON.</label>
+        <input id="clientFile" type="file" accept=".json" required>
+        <button>Vazhdo me Google</button>
+      </form>
+      <form id="microsoft">
+        <label for="clientId">Microsoft · <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener noreferrer">Regjistro Tide</a> për desktop me këtë adresë kthimi</label>
+        <code id="redirect"></code>
+        <input id="clientId" placeholder="Application (client) ID" required>
+        <button>Vazhdo me Microsoft</button>
+      </form>
+      <p id="connectError" role="alert"></p>
+    </details>
+      <button id="logout">Dil nga paneli</button>
+    </section>
+    <section id="setup" class="hidden">
+      <article class="card"><h2>Çfarë duhet të kujtojë Tide?</h2><p>Zgjidh aplikacionet që Tide lejohet të arkivojë. <span id="platformHelp">Kapja mund të pauzohet nga ikona Tide pranë orës së Windows-it.</span></p>
+        <div class="toolbar">
+          <label for="interval">Shpejtësia e kapjes</label>
+          <select id="interval">
+            <option value="1000">Automatike · ndryshimet + çdo 1 sekondë</option>
+            <option value="500">E shpejtë · çdo 0,5 sekonda</option>
+            <option value="5000">Kursim baterie · çdo 5 sekonda</option>
+          </select>
+        </div>
+        <div class="status" id="setupStatus">Po zbuloj aplikacionet…</div><div id="appChoices" class="grid"></div>
+        <div class="toolbar" style="margin-top:16px"><input id="customApp" placeholder="Emër procesi tjetër, p.sh. obsidian"><button id="saveApps">Ruaj përzgjedhjen</button></div>
+      </article>
+    </section>
+    <section id="search" class="hidden">
+      <div class="hero">
+        <svg class="coast" viewBox="0 0 720 254" aria-hidden="true"><use href="#coast"/></svg>
+        <h2>Çfarë do të kujtosh?</h2>
+        <div class="searchBox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg>
+          <input id="query" placeholder="Kërko në arkivin tënd…" autocomplete="off">
+          <kbd id="shortcut">⌘ K</kbd><button aria-label="Kërko" id="searchBtn"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="quick">
+        <button data-go="activity">Aktiviteti sot</button>
+        <button data-go="chronicle">Përmbledhja e ditës</button>
+        <button data-go="entities">Njerëz dhe projekte</button>
+      </div>
+      <div class="status" id="searchStatus" role="status"></div>
+      <div id="reader" hidden>
+        <div id="results" aria-label="Rezultatet"></div>
+        <article id="preview" tabindex="0" aria-label="Kapja e zgjedhur"></article>
+      </div>
+    </section>
+    <section id="entities" class="hidden">
+      <h2>Njerëz, projekte dhe tema</h2>
+      <div class="toolbar"><input id="entityQuery" placeholder="Filtro persona, projekte ose tema…"><button id="entityBtn">Shfaq</button></div>
+      <article class="card">
+        <strong>Shto ose përditëso një entitet</strong>
+        <div class="toolbar" style="margin-top:12px"><input id="entityName" placeholder="Emri"><select id="entityKind"><option value="person">Person</option><option value="project">Projekt</option><option value="topic">Temë</option><option value="tool">Mjet</option><option value="org">Organizatë</option><option value="document">Dokument</option></select></div>
+        <div class="toolbar"><input id="entitySummary" placeholder="Përshkrim i shkurtër"><button id="saveEntity">Ruaj entitetin</button></div>
+      </article>
+      <div class="status" id="entityStatus"></div><div id="entityResults"></div>
+    </section>
+    <section id="chronicle" class="hidden">
+      <h2>Përmbledhja e aktivitetit</h2>
+      <div class="toolbar"><select id="level"><option value="day">Ditore</option><option value="week">Javore</option></select><input id="period" placeholder="yyyy-MM-dd ose yyyy-Www"><button id="summaryBtn">Gjenero</button></div>
+      <div class="status" id="summaryStatus"></div><div id="summary" class="card"></div>
+    </section>
+    <section id="activity" class="hidden">
+      <h2>Koha në aplikacione</h2>
+      <div class="toolbar"><label>Nga <input id="from" type="date"></label><label>Deri më <input id="to" type="date"></label><button id="timeBtn">Raporto</button></div>
+      <div class="status" id="timeStatus"></div><div id="time" class="grid"></div>
+    </section>
+    </div></div>
+  </main>
+  <script src="/auth.js" defer></script>
+</body>
+</html>

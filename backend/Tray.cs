@@ -39,11 +39,7 @@ static class Tray
             if (File.Exists(paused)) File.Delete(paused); else File.WriteAllText(paused,"1");
             UpdateToggle();
         }
-        void OpenDashboard()
-        {
-            var portFile = Path.Combine(Root,"effective-port");
-            if (File.Exists(portFile)) Process.Start(new ProcessStartInfo($"http://127.0.0.1:{File.ReadAllText(portFile).Trim()}/") { UseShellExecute=true });
-        }
+        void OpenDashboard() => DesktopPanel.Open();
         void Stop()
         {
             try

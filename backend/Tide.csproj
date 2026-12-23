@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <MacBuild Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(RuntimeIdentifier)' != 'win-x64'">true</MacBuild>
+    <TargetFramework Condition="'$(MacBuild)' == 'true'">net8.0</TargetFramework>
+    <TargetFramework Condition="'$(MacBuild)' != 'true'">net8.0-windows</TargetFramework>
+    <UseWPF Condition="'$(MacBuild)' != 'true'">true</UseWPF>
+    <UseWindowsForms Condition="'$(MacBuild)' != 'true'">true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <EmbeddedResource Include="../frontend/*.*" LogicalName="Tide.UI.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MacBuild)' == 'true'">
+    <Compile Remove="Capture.cs;Tray.cs" />
+    <None Include="obj/$(Configuration)/$(TargetFramework)/tide-ax" Link="tide-ax" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MacBuild)' != 'true'">
+    <Compile Remove="MacCapture.cs" />
+  </ItemGroup>
+  <Target Name="BuildMacCapture" BeforeTargets="PrepareForBuild" Condition="'$(MacBuild)' == 'true'"
+          Inputs="MacCapture.swift" Outputs="obj/$(Configuration)/$(TargetFramework)/tide-ax">
+    <MakeDir Directories="obj/$(Configuration)/$(TargetFramework)/" />
+    <Exec Command="swiftc -module-cache-path obj/SwiftCache MacCapture.swift -o &quot;obj/$(Configuration)/$(TargetFramework)/tide-ax&quot;" />
+  </Target>
+</Project>

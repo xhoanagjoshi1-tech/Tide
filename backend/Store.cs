@@ -7,14 +7,21 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
-class Store : IDisposable
+partial class Store : IDisposable
 {
+    public static readonly string DataDirectory = OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("TIDE_DATA_DIR") is { Length: > 0 } path
+        ? Path.GetFullPath(path)
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide");
+
     readonly SqliteConnection db;
 
     public Store()
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide");
-        Directory.CreateDirectory(dir);
+        var dir = Store.DataDirectory;
+        if (OperatingSystem.IsMacOS())
+            Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        else
+            Directory.CreateDirectory(dir);
         db = new SqliteConnection($"Data Source={Path.Combine(dir, "tide.db")}");
         db.Open();
         Run("PRAGMA journal_mode=WAL").ExecuteNonQuery();
@@ -30,9 +37,11 @@ class Store : IDisposable
               snapshot_id INTEGER NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
               entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
               PRIMARY KEY(snapshot_id, entity_id));
+            CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS activity(
               id INTEGER PRIMARY KEY, app TEXT NOT NULL, started_at TEXT NOT NULL,
               ended_at TEXT NOT NULL, seconds INTEGER NOT NULL, snapshot_id INTEGER REFERENCES snapshots(id));
+            CREATE INDEX IF NOT EXISTS activity_time ON activity(started_at);
             CREATE TABLE IF NOT EXISTS summaries(
               level TEXT NOT NULL, period TEXT NOT NULL, text TEXT NOT NULL,
               generated_at TEXT NOT NULL, PRIMARY KEY(level, period));
@@ -93,18 +102,21 @@ class Store : IDisposable
         tx.Commit(); return true;
     }
 
-    public void TrackActivity(string app)
+    public void TrackActivity(string app, int sampleSeconds)
     {
-        var now = DateTime.Now;
-        using var r = Run("SELECT id,ended_at FROM activity ORDER BY id DESC LIMIT 1").ExecuteReader();
+        var current = DateTime.Now;
+        var now = current.AddTicks(-(current.Ticks % TimeSpan.TicksPerSecond));
+        using var r = Run("SELECT id,ended_at,app FROM activity ORDER BY id DESC LIMIT 1").ExecuteReader();
         long lastId = -1; DateTime ended = default;
         if (r.Read()) { lastId = r.GetInt64(0); DateTime.TryParse(r.GetString(1), out ended); }
+        var sameApp = lastId >= 0 && r.GetString(2) == app;
         r.Close();
-        var elapsed = lastId < 0 ? 5 : (int)Math.Clamp((now - ended).TotalSeconds, 1, 10);
-        if (lastId >= 0 && (now - ended).TotalSeconds <= 10)
+        if (lastId >= 0 && now == ended) return;
+        var elapsed = lastId < 0 ? sampleSeconds : (int)Math.Clamp((now - ended).TotalSeconds, 1, 10);
+        if (sameApp && (now - ended).TotalSeconds <= 10)
             Run("UPDATE activity SET ended_at=$p0,seconds=seconds+$p1,app=$p2 WHERE id=$p3", now.ToString("yyyy-MM-dd HH:mm:ss"), elapsed, app, lastId).ExecuteNonQuery();
         else
-            Run("INSERT INTO activity(app,started_at,ended_at,seconds) VALUES($p0,$p1,$p1,$p2)", app, now.ToString("yyyy-MM-dd HH:mm:ss"), 5).ExecuteNonQuery();
+            Run("INSERT INTO activity(app,started_at,ended_at,seconds) VALUES($p0,$p1,$p1,$p2)", app, now.ToString("yyyy-MM-dd HH:mm:ss"), Math.Min(elapsed, sampleSeconds)).ExecuteNonQuery();
     }
 
     void IndexEntities(long snapshotId, string app, string title, string body, DateTime now, SqliteTransaction tx)
@@ -222,7 +234,7 @@ class Store : IDisposable
 
     public void Wipe()
     {
-        Run("DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshots; DELETE FROM memory; DELETE FROM archive_search; VACUUM;").ExecuteNonQuery();
+        Run("DELETE FROM tasks; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshots; DELETE FROM memory; DELETE FROM archive_search; VACUUM;").ExecuteNonQuery();
     }
     static string Category(string app) => app.ToLower() switch { "chrome" or "msedge" or "firefox" => "Web", "slack" or "teams" or "ms-teams" or "outlook" => "Komunikim", "code" or "idea64" or "devenv" => "Programim", "winword" or "excel" => "Dokumente", _ => "Tjeter" };
     public void Dispose() => db.Dispose();

@@ -1,21 +1,36 @@
 using System.IO;
 
+if (args.FirstOrDefault() == "panel")
+{
+    DesktopPanel.Open();
+    return;
+}
+
 using var store = new Store();
 
 switch (args.FirstOrDefault())
 {
     case "capture":
         CaptureLoop(store); break;
+#if !WINDOWS
+    case null:
+    case "tray":
+#endif
+    case "desktop":
     case "daemon":
         using (var shutdown = new CancellationTokenSource())
         {
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; shutdown.Cancel(); };
-            _ = Task.Run(() => LocalApi.Run(shutdown));
+            var api = LocalApi.Run(shutdown, args.FirstOrDefault() == "desktop");
+            _ = api.ContinueWith(_ => shutdown.Cancel(), TaskContinuationOptions.OnlyOnFaulted);
             CaptureLoop(store, shutdown.Token);
             shutdown.Cancel();
+            api.GetAwaiter().GetResult();
         }
         break;
+#if WINDOWS
     case "tray": Tray.Run(); break;
+#endif
     case "search": Console.WriteLine(store.Search(string.Join(' ', args.Skip(1)))); break;
     case "open": Console.WriteLine(store.Open(args.ElementAtOrDefault(1) ?? "")); break;
     case "entities": Console.WriteLine(store.Entities(args.ElementAtOrDefault(1) ?? "")); break;
@@ -32,19 +47,27 @@ switch (args.FirstOrDefault())
 
 static void CaptureLoop(Store store, CancellationToken cancellationToken = default)
 {
-    Console.WriteLine("Tide po regjistron. Ctrl+C për ta ndalur.");
+    Console.WriteLine("Tide është gati. Ctrl+C për ta ndalur.");
+    using var schedule = new CaptureSchedule();
     var last = new Dictionary<string, string>();
-    var pauseFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide", "paused.flag");
+    var pauseFile = Path.Combine(Store.DataDirectory, "paused.flag");
     while (!cancellationToken.IsCancellationRequested)
     {
+        var started = Environment.TickCount64;
+        var interval = 5000;
         try
         {
-            if (!File.Exists(pauseFile))
+            var enabled = !File.Exists(pauseFile);
+            if (enabled) interval = CaptureSchedule.Interval;
+#if !WINDOWS
+            schedule.Watch(enabled && interval == 1000);
+#endif
+            if (enabled)
             {
-                if (Capture.Read() is { } found)
+                if (Capture.Read() is { } found && !File.Exists(pauseFile) && !cancellationToken.IsCancellationRequested)
                 {
                     var (app, title, text) = found;
-                    store.TrackActivity(app);
+                    store.TrackActivity(app, Math.Max(1, interval / 1000));
                     var key = app + "\0" + title;
                     if (last.GetValueOrDefault(key) != text)
                     {
@@ -55,6 +78,6 @@ static void CaptureLoop(Store store, CancellationToken cancellationToken = defau
             }
         }
         catch (Exception e) { Console.Error.WriteLine(e.Message); }
-        if (cancellationToken.WaitHandle.WaitOne(5000)) break;
+        if (schedule.Wait(started, interval, cancellationToken)) break;
     }
 }

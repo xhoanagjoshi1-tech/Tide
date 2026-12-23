@@ -2,10 +2,10 @@ param([switch]$AutoStart)
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $PSScriptRoot 'publish'
 if (-not (Test-Path -LiteralPath (Join-Path $source 'Tide.exe'))) {
-    $source = Join-Path $PSScriptRoot '..\src\Tide\bin\Release\net8.0-windows\win-x64\publish'
+    $source = Join-Path $PSScriptRoot '..\bin\Release\net8.0-windows\win-x64\publish'
 }
 if (-not (Test-Path -LiteralPath (Join-Path $source 'Tide.exe'))) {
-    throw 'Publikimi mungon. Së pari ekzekuto: dotnet publish src/Tide/Tide.csproj -p:PublishProfile=win-x64'
+    throw 'Publikimi mungon. Së pari ekzekuto: dotnet publish backend/Tide.csproj -p:PublishProfile=win-x64'
 }
 $target = Join-Path $env:LOCALAPPDATA 'Programs\Tide'
 New-Item -ItemType Directory -Path $target -Force | Out-Null

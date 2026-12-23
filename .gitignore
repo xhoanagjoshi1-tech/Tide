@@ -3,3 +3,8 @@ obj/
 *.db*
 artifacts/
 .env
+
+client_secret*.json
+account.json
+setup-code.txt
+api-token
