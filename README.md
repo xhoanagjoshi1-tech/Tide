@@ -51,6 +51,14 @@ The dashboard shows common apps with friendly names and detects supported apps t
 
 The archive stays in `%LOCALAPPDATA%\Tide\tide.db`. To remove the app while keeping the archive, run `backend/packaging/uninstall.ps1`. To remove the archive itself, use `tide wipe` deliberately.
 
+## Privacy
+
+- Passwords, API keys, tokens, private keys, payment cards, IBANs and US social security numbers that Tide recognises are replaced with a marker before text is stored. Recognition is pattern based, so it cannot catch every secret. Names, email addresses and phone numbers are kept.
+- In browsers Tide archives a page only when it can read the page's address. Private windows are skipped. Banks, password managers and sign-in pages are excluded by default; edit the list under **Privatësia** or in `excluded-sites.txt`. The check uses the address of the page itself, so an excluded site shown in a frame inside another page is still read.
+- Addresses are stored without fragments and without query values, except harmless ones such as a search term.
+- Captures are kept until you delete them, or for the period chosen under **Privatësia**. You can also delete any range of days there. Deleted text is overwritten in the database file.
+- An archive from an earlier version is upgraded on first start. Secrets found in old captures are masked then too.
+
 ## Local summaries
 
 Tide can use an Ollama model on the same computer. Set `TIDE_OLLAMA_MODEL` to an installed model name before starting Tide. `TIDE_OLLAMA_URL` is optional and must point to loopback. Without a responding local model, Tide creates a structured summary from captured facts.

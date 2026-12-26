@@ -7,7 +7,7 @@ body{margin:0;background:radial-gradient(ellipse at 50% 0,#ff81321c,transparent 
 header,nav,button,.toolbar,.brand,#appChoices label,.meta{display:flex;align-items:center;gap:10px}
 .brand{font-size:25px;font-weight:730;letter-spacing:-1px}
 .brand svg{width:39px;height:39px}
-button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:11px 14px;min-width:0}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:11px 14px;min-width:0}
 button{justify-content:center;font-weight:600;font-size:14px;cursor:pointer;background:#c6440d;color:white;transition:filter .15s}
 button:hover{filter:brightness(1.12)}
 nav button{background:none;color:var(--muted);border:0;padding:9px 13px;gap:7px}
@@ -40,6 +40,12 @@ input:checked:before{transform:translateX(15px)}
 .full,#summary,#time article{white-space:pre-wrap}
 .full:not(:empty){margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 .hidden,#summary:empty,.status:empty{display:none}
+#privacy textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.6;margin-bottom:14px}
+#privacy h3{margin:0 0 6px}
+#privacy .toolbar{align-items:end}
+#privacy .toolbar label{flex:1 1 160px}
+#privacy .toolbar input{width:100%}
+#preview a{display:block;color:var(--accent);font-size:13px;overflow-wrap:anywhere;margin-bottom:12px}
 footer{text-align:center;margin:25px 0;font-size:13px}
 #recordButton::before{content:"";width:11px;height:11px;border-radius:50%;background:currentColor}
 #recordButton[data-active=true]{background:var(--card);color:var(--accent)}

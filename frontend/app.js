@@ -26,6 +26,7 @@ function openView(view) {
   document.querySelectorAll('main section').forEach(section => section.classList.toggle('hidden',section.id !== view));
   if(view==='home')loadHome();
   if(view==='entities')loadEntities();
+  if(view==='privacy')loadPrivacy();
   window.scrollTo(0,0);
 }
 tabs.forEach(tab => tab.onclick = () => openView(tab.dataset.view));
@@ -83,7 +84,16 @@ async function showSnapshot(button) {
     title.textContent = button.querySelector('strong').textContent;
     const meta = document.createElement('small');
     meta.textContent = button.querySelector('small').textContent;
-    preview.replaceChildren(meta,title,split < 0 ? snapshot : snapshot.slice(split+2));
+    preview.replaceChildren(meta,title);
+    const address = snapshot.slice(0,Math.max(split,0)).split('\n').pop();
+    if(/^https?:\/\//.test(address)){
+      const link = document.createElement('a');
+      link.href = link.textContent = address;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      preview.append(link);
+    }
+    preview.append(split < 0 ? snapshot : snapshot.slice(split+2));
   } catch(error) {
     if(button.isConnected && button.hasAttribute('aria-current'))preview.textContent = error.message;
   }
@@ -201,6 +211,60 @@ refreshRecorder();
 setInterval(()=>{if(!document.hidden&&!recordButton.disabled)refreshRecorder()},5000);
 
 loadAppChoices().catch(e=>document.getElementById('setupStatus').textContent=e.message);
+
+async function send(path,data){
+  const response=await dashboardFetch(path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'Kërkesa dështoi.');
+  return result;
+}
+function describeRetention(){
+  const days=Number(byId('retention').value);
+  byId('retentionHelp').textContent=days?`Kapjet që nuk janë parë prej ${days} ditësh fshihen automatikisht.`:'Tide nuk fshin asgjë vetë.';
+}
+function showPrivacy(data){
+  byId('excludedSites').value=data.sites.join('\n');
+  byId('retention').value=data.retentionDays;
+  describeRetention();
+}
+async function loadPrivacy(){
+  byId('privacyStatus').textContent='';
+  resetDeletion();
+  try{showPrivacy(await api('/privacy'))}catch(error){byId('privacyStatus').textContent=error.message}
+}
+byId('retention').onchange=describeRetention;
+byId('savePrivacy').onclick=async()=>{
+  const status=byId('privacyStatus');
+  try{
+    showPrivacy(await send('/privacy',{sites:byId('excludedSites').value.split('\n'),retentionDays:Number(byId('retention').value)}));
+    status.textContent='Ndryshimet u ruajtën.';
+  }catch(error){status.textContent=error.message}
+};
+// Deleting takes two clicks: the first counts, the second deletes exactly that period.
+let deletion=null;
+function resetDeletion(){
+  deletion=null;
+  byId('deletePeriod').textContent='Fshi…';
+  byId('deleteStatus').textContent='';
+}
+byId('deleteFrom').onchange=byId('deleteTo').onchange=resetDeletion;
+byId('deletePeriod').onclick=async()=>{
+  const status=byId('deleteStatus'), confirmed=deletion;
+  try{
+    if(confirmed){
+      resetDeletion();
+      const {captures}=await send('/archive/delete',confirmed);
+      status.textContent=captures===1?'U fshi 1 kapje.':`U fshinë ${captures} kapje.`;
+      return;
+    }
+    const period={from:byId('deleteFrom').value,to:byId('deleteTo').value};
+    const {captures}=await send('/archive/count',period);
+    if(period.from!==byId('deleteFrom').value||period.to!==byId('deleteTo').value)return;
+    deletion=period;
+    byId('deletePeriod').textContent='Po, fshi përgjithmonë';
+    status.textContent=`Do të fshihen ${captures} kapje dhe koha e gjurmuar në këtë periudhë.`;
+  }catch(error){resetDeletion();status.textContent=error.message}
+};
 
 function renderReport(report) {
   const rows = report.split('\n').map(line=>line.match(/^(.+): (\d+):(\d{2})$/)).filter(Boolean);

@@ -49,7 +49,8 @@ static void CaptureLoop(Store store, CancellationToken cancellationToken = defau
 {
     Console.WriteLine("Tide është gati. Ctrl+C për ta ndalur.");
     using var schedule = new CaptureSchedule();
-    var last = new Dictionary<string, string>();
+    Captured? last = null;
+    var nextCleanup = Environment.TickCount64;
     var pauseFile = Path.Combine(Store.DataDirectory, "paused.flag");
     while (!cancellationToken.IsCancellationRequested)
     {
@@ -57,6 +58,11 @@ static void CaptureLoop(Store store, CancellationToken cancellationToken = defau
         var interval = 5000;
         try
         {
+            if (started >= nextCleanup)
+            {
+                store.ApplyRetention(CapturePolicy.RetentionDays);
+                nextCleanup = started + 3_600_000;
+            }
             var enabled = !File.Exists(pauseFile);
             if (enabled) interval = CaptureSchedule.Interval;
 #if !WINDOWS
@@ -66,13 +72,11 @@ static void CaptureLoop(Store store, CancellationToken cancellationToken = defau
             {
                 if (Capture.Read() is { } found && !File.Exists(pauseFile) && !cancellationToken.IsCancellationRequested)
                 {
-                    var (app, title, text) = found;
-                    store.TrackActivity(app, Math.Max(1, interval / 1000));
-                    var key = app + "\0" + title;
-                    if (last.GetValueOrDefault(key) != text)
+                    store.TrackActivity(found.App, Math.Max(1, interval / 1000));
+                    if (found != last)
                     {
-                        if (store.Add(app, title, text)) Console.WriteLine($"+ {app}: {title}");
-                        last[key] = text;
+                        if (store.Add(found.App, found.Title, found.Text, found.Url)) Console.WriteLine($"+ {found.App}");
+                        last = found;
                     }
                 }
             }

@@ -31,6 +31,7 @@ public sealed class RunningApi : IDisposable
     }
 }
 
+[Collection("settings")]
 public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
 {
     [Fact]
@@ -78,5 +79,38 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
     {
         using var anonymous = new HttpClient { BaseAddress = api.Client.BaseAddress };
         Assert.DoesNotContain(api.Token, await anonymous.GetStringAsync(path));
+    }
+
+    [Fact]
+    public async Task Privacy_settings_are_saved_and_checked()
+    {
+        var saved = await api.Client.PostAsJsonAsync("/privacy", new { sites = new[] { "https://spitali.al/x" }, retentionDays = 90 });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var data = await api.Client.GetFromJsonAsync<JsonObject>("/privacy");
+        Assert.Equal("spitali.al", (string)Assert.Single(data!["sites"]!.AsArray())!);
+        Assert.Equal(90, (int)data["retentionDays"]!);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.PostAsJsonAsync("/privacy", new { sites = new[] { "dy fjalë" }, retentionDays = 90 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.PostAsJsonAsync("/privacy", new { sites = Array.Empty<string>(), retentionDays = 7 })).StatusCode);
+        Assert.Equal(90, CapturePolicy.RetentionDays);
+        CapturePolicy.SaveRetention(0);
+    }
+
+    [Theory]
+    [InlineData("2026-12-20", "2026-12-19")]
+    [InlineData("", "2026-12-19")]
+    [InlineData("2026-13-01", "2026-13-02")]
+    public async Task Unclear_period_deletes_nothing(string from, string to) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.PostAsJsonAsync("/archive/delete", new { from, to })).StatusCode);
+
+    [Fact]
+    public async Task Period_is_counted_before_it_is_deleted()
+    {
+        using (var store = new Store()) store.Add("code", "Për fshirje", "zyxdelete");
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+        var counted = await (await api.Client.PostAsJsonAsync("/archive/count", new { from = today, to = today })).Content.ReadFromJsonAsync<JsonObject>();
+        var deleted = await (await api.Client.PostAsJsonAsync("/archive/delete", new { from = today, to = today })).Content.ReadFromJsonAsync<JsonObject>();
+        Assert.True((long)counted!["captures"]! > 0);
+        Assert.Equal((long)counted["captures"]!, (long)deleted!["captures"]!);
     }
 }

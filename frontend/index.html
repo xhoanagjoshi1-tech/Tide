@@ -69,6 +69,7 @@
         <button data-view="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7m8 7V4m8 16V9"/></svg>Aktiviteti</button>
         <button data-view="chronicle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4z M8 8h8M8 12h8M8 16h4"/></svg>Përmbledhje</button>
         <button data-view="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Kapja</button>
+        <button data-view="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>Privatësia</button>
       </nav>
       <div class="sideBottom">
         <div class="sideHint"><strong>Tide për desktop</strong><p>Hap kërkimin nga çdo skedë e panelit.</p><kbd id="sideKey">⌘ K</kbd></div>
@@ -171,6 +172,35 @@
         </div>
         <div class="status" id="setupStatus">Po zbuloj aplikacionet…</div><div id="appChoices" class="grid"></div>
         <div class="toolbar" style="margin-top:16px"><input id="customApp" placeholder="Emër procesi tjetër, p.sh. obsidian"><button id="saveApps">Ruaj përzgjedhjen</button></div>
+      </article>
+    </section>
+    <section id="privacy" class="hidden">
+      <h2>Privatësia</h2>
+      <article class="card">
+        <h3>Mbrojtja automatike</h3>
+        <p>Fjalëkalimet, çelësat, kartat dhe IBAN-et që Tide i njeh fshihen para se teksti të ruhet. Dritaret private të shfletuesit dhe menaxherët e fjalëkalimeve anashkalohen. Njohja nuk është e përsosur, ndaj përjashto faqet ku ke të dhëna të ndjeshme.</p>
+      </article>
+      <article class="card">
+        <h3><label for="excludedSites">Faqet e përjashtuara</label></h3>
+        <p>Një faqe për rresht. Përfshihen edhe nënfaqet e saj. Për shembull, *bank* përjashton çdo faqe që e ka këtë fjalë në emrin e saj.</p>
+        <textarea id="excludedSites" rows="9" spellcheck="false"></textarea>
+        <h3><label for="retention">Sa kohë ruhen kapjet</label></h3>
+        <select id="retention">
+          <option value="0">Derisa t'i fshij vetë</option>
+          <option value="30">30 ditë</option>
+          <option value="90">90 ditë</option>
+          <option value="180">6 muaj</option>
+          <option value="365">1 vit</option>
+        </select>
+        <p id="retentionHelp"></p>
+        <button id="savePrivacy">Ruaj ndryshimet</button>
+        <div class="status" id="privacyStatus" role="status"></div>
+      </article>
+      <article class="card">
+        <h3>Fshi një periudhë</h3>
+        <p>Fshihen kapjet që ishin në ekran në këto ditë dhe koha e gjurmuar. Nuk mund të kthehen.</p>
+        <div class="toolbar"><label>Nga <input id="deleteFrom" type="date"></label><label>Deri më <input id="deleteTo" type="date"></label><button id="deletePeriod">Fshi…</button></div>
+        <div class="status" id="deleteStatus" role="status"></div>
       </article>
     </section>
     <section id="search" class="hidden">

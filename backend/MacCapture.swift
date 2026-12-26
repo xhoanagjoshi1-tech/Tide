@@ -79,12 +79,17 @@ else { exit(0) }
 var budget = 600
 var lines = [String]()
 var seen = Set<String>()
+var pageURL = ""
 func collect(_ element: AXUIElement, depth: Int) {
     guard depth < 24, budget > 0 else { return }
     budget -= 1
     guard let role = attribute(element, kAXRoleAttribute) as? String,
           attribute(element, kAXSubroleAttribute) as? String != "AXSecureTextField",
           role != "AXTextField" else { return }
+    // The first web area is the page itself; later ones are embedded frames.
+    if role == "AXWebArea", pageURL.isEmpty, let address = attribute(element, "AXURL") as? URL {
+        pageURL = address.absoluteString
+    }
     var text: String?
     if role == "AXStaticText" {
         text = attribute(element, kAXValueAttribute) as? String
@@ -105,5 +110,5 @@ func collect(_ element: AXUIElement, depth: Int) {
 collect(window, depth: 0)
 if !lines.isEmpty, workspace.frontmostApplication?.processIdentifier == app.processIdentifier,
    attribute(window, kAXTitleAttribute) as? String == title {
-    FileHandle.standardOutput.write(try JSONEncoder().encode([id,title,lines.joined(separator:"\n")]))
+    FileHandle.standardOutput.write(try JSONEncoder().encode([id,title,lines.joined(separator:"\n"),pageURL]))
 }

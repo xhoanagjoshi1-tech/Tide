@@ -38,7 +38,9 @@ sealed class CaptureSchedule : IDisposable
 
     public bool Wait(long start, int interval, CancellationToken token)
     {
-        int delay = Math.Max(50, interval - (int)(Environment.TickCount64 - start));
+        int spent = (int)(Environment.TickCount64 - start);
+        // Reading keeps the other program busy, so slow windows are read less often: at most a fifth of the time.
+        int delay = Math.Max(50, Math.Max(interval - spent, Math.Min(spent * 4, 7000)));
 #if !WINDOWS
         var result = WaitHandle.WaitAny(new WaitHandle[] { token.WaitHandle, Changed, Activity }, delay);
         if (result == 2)

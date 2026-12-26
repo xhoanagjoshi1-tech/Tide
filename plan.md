@@ -21,7 +21,7 @@ code
 slack
 ```
 
-Tide nuk kap aplikacione që mungojnë nga kjo listë. Fushat që UI Automation shënon si password dhe dritaret me tituj incognito/private anashkalohen.
+Tide nuk kap aplikacione që mungojnë nga kjo listë. Fushat që UI Automation shënon si password, dritaret private të shfletuesit, menaxherët e fjalëkalimeve dhe faqet e përjashtuara anashkalohen. Sekretet e njohura maskohen para ruajtjes. Shih [Privacy](README.md#privacy).
 
 ## Komandat
 
@@ -43,7 +43,7 @@ tide wipe
 
 ## Mjetet MCP
 
-`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report` dhe `/recent-activity`.
+`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/privacy`, `/archive/count` dhe `/archive/delete`.
 
 Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Për lidhjen me Google ose Microsoft ndiq [udhëzimet e hyrjes](README.md#dashboard-access). Pas hyrjes paneli lejon kërkimin dhe hapjen e kapjeve, shikimin e entiteteve, përmbledhjeve dhe kohës së gjurmuar.
 

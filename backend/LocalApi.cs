@@ -165,6 +165,30 @@ static class LocalApi
                 }
                 await Write(res,new { ok=true }); return;
             }
+            if (path == "/privacy")
+            {
+                if (req.HttpMethod == "POST")
+                {
+                    using var body = await JsonDocument.ParseAsync(req.InputStream);
+                    var days = body.RootElement.GetProperty("retentionDays").GetInt32();
+                    var sites = body.RootElement.GetProperty("sites").EnumerateArray().Select(x=>x.GetString() ?? "").ToArray();
+                    if (!CapturePolicy.RetentionChoices.Contains(days))
+                    { res.StatusCode=400; await Write(res,new { error="Afat ruajtjeje i pavlefshëm." }); return; }
+                    if (CapturePolicy.SaveSites(sites) is { } unreadable)
+                    { res.StatusCode=400; await Write(res,new { error=$"Kjo faqe nuk kuptohet: {unreadable}" }); return; }
+                    CapturePolicy.SaveRetention(days);
+                }
+                await Write(res,new { sites=CapturePolicy.Sites, retentionDays=CapturePolicy.RetentionDays }); return;
+            }
+            if (path is "/archive/count" or "/archive/delete" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                DateTime? Day(string name) => DateTime.TryParseExact(body.RootElement.GetProperty(name).GetString(), "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+                if (Day("from") is not { } first || Day("to") is not { } last || first > last)
+                { res.StatusCode=400; await Write(res,new { error="Zgjidh një periudhë të vlefshme." }); return; }
+                await Write(res,new { captures = path == "/archive/count" ? store.CountPeriod(first,last) : store.DeletePeriod(first,last) }); return;
+            }
             if (path == "/wiki/entity" && req.HttpMethod == "POST")
             {
                 using var body = await JsonDocument.ParseAsync(req.InputStream);

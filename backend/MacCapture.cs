@@ -30,13 +30,14 @@ static class Capture
     public static string[] Selected() => !File.Exists(AppsFile) ? Array.Empty<string>() :
         File.ReadAllLines(AppsFile).Where(x => x.Contains('.') && !x.StartsWith('#')).ToArray();
 
-    public static (string App, string Title, string Text)? Read()
+    public static Captured? Read()
     {
         var apps = Selected();
         if (apps.Length == 0) return null;
         var json = Invoke(apps);
         if (json.Length == 0) return null;
         var row = JsonSerializer.Deserialize<string[]>(json)!;
-        return (row[0], row[1], row[2]);
+        var url = row.Length > 3 ? row[3] : "";
+        return CapturePolicy.Allows(row[0], row[1], url) ? new Captured(row[0], row[1], row[2], CapturePolicy.CleanUrl(url)) : null;
     }
 }

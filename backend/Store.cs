@@ -27,10 +27,12 @@ partial class Store : IDisposable
         db = new SqliteConnection($"Data Source={Path.Combine(dir, "tide.db")}");
         db.Open();
         Run("PRAGMA journal_mode=WAL").ExecuteNonQuery();
+        // Overwrites deleted text in the file instead of only marking its space as free.
+        Run("PRAGMA secure_delete=ON").ExecuteNonQuery();
         Run("""
             CREATE TABLE IF NOT EXISTS snapshots(
               id INTEGER PRIMARY KEY, captured_at TEXT NOT NULL, last_seen_at TEXT NOT NULL DEFAULT '', app TEXT NOT NULL,
-              title TEXT NOT NULL, body TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE);
+              title TEXT NOT NULL, body TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE, url TEXT NOT NULL DEFAULT '');
             CREATE INDEX IF NOT EXISTS snapshots_time ON snapshots(captured_at);
             CREATE TABLE IF NOT EXISTS entities(
               id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -47,37 +49,11 @@ partial class Store : IDisposable
             CREATE TABLE IF NOT EXISTS summaries(
               level TEXT NOT NULL, period TEXT NOT NULL, text TEXT NOT NULL,
               generated_at TEXT NOT NULL, PRIMARY KEY(level, period));
-            CREATE VIRTUAL TABLE IF NOT EXISTS memory USING fts5(
-              at UNINDEXED, app, title, body, tokenize = "unicode61 remove_diacritics 2");
-            CREATE VIRTUAL TABLE IF NOT EXISTS archive_search USING fts5(
-              snapshot_id UNINDEXED, at UNINDEXED, app, title, body, tokenize = "unicode61 remove_diacritics 2");
             """).ExecuteNonQuery();
-        if (!HasColumn("snapshots", "last_seen_at")) Run("ALTER TABLE snapshots ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''").ExecuteNonQuery();
-        Run("UPDATE snapshots SET last_seen_at=captured_at WHERE last_seen_at='' ").ExecuteNonQuery();
-        MigrateLegacyIndex();
-        if ((long)Run("SELECT COUNT(*) FROM archive_search").ExecuteScalar()! == 0)
-            Run("INSERT INTO archive_search(snapshot_id,at,app,title,body) SELECT id,captured_at,app,title,body FROM snapshots").ExecuteNonQuery();
+        Upgrade();
     }
 
-    bool HasColumn(string table, string column)
-    {
-        using var r = Run($"PRAGMA table_info({table})").ExecuteReader();
-        while (r.Read()) if (r.GetString(1) == column) return true;
-        return false;
-    }
-
-    void MigrateLegacyIndex()
-    {
-        if ((long)Run("SELECT COUNT(*) FROM snapshots").ExecuteScalar()! != 0) return;
-        var old = new List<(string At, string App, string Title, string Body)>();
-        using (var r = Run("SELECT at,app,title,body FROM memory").ExecuteReader())
-            while (r.Read()) old.Add((r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3)));
-        foreach (var row in old)
-        {
-            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(row.App + "\0" + row.Title + "\0" + row.Body)));
-            Run("INSERT OR IGNORE INTO snapshots(captured_at,last_seen_at,app,title,body,content_hash) VALUES($p0,$p0,$p1,$p2,$p3,$p4)", row.At, row.App, row.Title, row.Body, hash).ExecuteNonQuery();
-        }
-    }
+    public void Dispose() => db.Dispose();
 
     SqliteCommand Run(string sql, params object[] args)
     {
@@ -86,23 +62,22 @@ partial class Store : IDisposable
         return cmd;
     }
 
-    public bool Add(string app, string title, string body)
+    public bool Add(string app, string title, string body, string url = "")
     {
+        title = Redactor.Clean(title);
+        body = Redactor.Clean(body);
         var now = DateTime.Now;
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(app + "\0" + title + "\0" + body)));
-        if (Run("UPDATE snapshots SET last_seen_at=$p0 WHERE content_hash=$p1", now.ToString("yyyy-MM-dd HH:mm:ss"), hash).ExecuteNonQuery() > 0) return false;
+        var at = now.ToString("yyyy-MM-dd HH:mm:ss");
+        var hash = ContentHash(app, title, body);
+        if (Run("UPDATE snapshots SET last_seen_at=$p0 WHERE content_hash=$p1", at, hash).ExecuteNonQuery() > 0) return false;
         using var tx = db.BeginTransaction();
-        using var insert = Run("INSERT OR IGNORE INTO snapshots(captured_at,last_seen_at,app,title,body,content_hash) VALUES($p0,$p0,$p1,$p2,$p3,$p4)", now.ToString("yyyy-MM-dd HH:mm:ss"), app, title, body, hash);
-        insert.Transaction = tx;
-        var added = insert.ExecuteNonQuery() == 1;
-        if (!added) { tx.Commit(); return false; }
-        using var idCommand = Run("SELECT last_insert_rowid()"); idCommand.Transaction = tx;
-        var id = (long)idCommand.ExecuteScalar()!;
-        using (var fts = Run("INSERT INTO memory VALUES($p0,$p1,$p2,$p3)", now.ToString("yyyy-MM-dd HH:mm:ss"), app, title, body)) { fts.Transaction = tx; fts.ExecuteNonQuery(); }
-        using (var fts = Run("INSERT INTO archive_search(snapshot_id,at,app,title,body) VALUES($p0,$p1,$p2,$p3,$p4)", id, now.ToString("yyyy-MM-dd HH:mm:ss"), app, title, body)) { fts.Transaction = tx; fts.ExecuteNonQuery(); }
+        if (Run("INSERT OR IGNORE INTO snapshots(captured_at,last_seen_at,app,title,body,content_hash,url) VALUES($p0,$p0,$p1,$p2,$p3,$p4,$p5) RETURNING id", at, app, title, body, hash, url).ExecuteScalar() is not long id) return false;
         IndexEntities(id, app, title, body, now, tx);
         tx.Commit(); return true;
     }
+
+    static string ContentHash(string app, string title, string body) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(app + "\0" + title + "\0" + body)));
 
     public void TrackActivity(string app, int sampleSeconds)
     {
@@ -128,7 +103,7 @@ partial class Store : IDisposable
         foreach (Match m in Regex.Matches(haystack, @"(?<!\w)(?:[A-Z][\p{L}\p{N}_-]{2,})(?:\s+[A-Z][\p{L}\p{N}_-]{2,}){0,2}"))
         {
             var name = Regex.Replace(m.Value.Trim(), @"\s+", " ");
-            if (name.Length > 70 || new[] { "The", "This", "That", "Today", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }.Contains(name)) continue;
+            if (name.Length > 70 || new[] { "The", "This", "That", "Today", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "IBAN" }.Contains(name)) continue;
             candidates[name] = "topic";
         }
         if (title.Length is > 2 and <= 100) candidates[title.Trim()] = Category(app) switch { "Programim" => "project", "Komunikim" => "topic", _ => "document" };
@@ -143,15 +118,15 @@ partial class Store : IDisposable
     {
         var match = string.Join(" OR ", query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
         if (match == "") return "Shkruaj nje fjale.";
-        using var r = Run("SELECT s.id,s.captured_at,s.app,s.title,snippet(archive_search,4,'[',']','...',64) FROM archive_search JOIN snapshots s ON s.id=CAST(archive_search.snapshot_id AS INTEGER) WHERE archive_search MATCH $p0 AND s.captured_at >= $p1 ORDER BY rank LIMIT 20", match, since).ExecuteReader();
+        using var r = Run("SELECT s.id,s.captured_at,s.app,s.title,snippet(snapshots_search,2,'[',']','...',64) FROM snapshots_search JOIN snapshots s ON s.id=snapshots_search.rowid WHERE snapshots_search MATCH $p0 AND s.captured_at >= $p1 ORDER BY rank LIMIT 20", match, since).ExecuteReader();
         var results = new List<string>(); while (r.Read()) results.Add($"ID {r.GetInt64(0)} | {r.GetString(1)} | {Category(r.GetString(2))} | {r.GetString(2)} | {r.GetString(3)}\n  {r.GetString(4)}");
         return results.Count == 0 ? "Asnje rezultat." : string.Join("\n\n", results);
     }
 
     public string Open(string query)
     {
-        using var r = Run("SELECT captured_at,app,title,body FROM snapshots WHERE id=$p0 OR content_hash LIKE $p1 ORDER BY id DESC LIMIT 1", long.TryParse(query, out var id) ? id : -1, query + "%").ExecuteReader();
-        return r.Read() ? $"{r.GetString(0)} | {r.GetString(1)} | {r.GetString(2)}\n\n{r.GetString(3)}" : "Kapja nuk u gjet.";
+        using var r = Run("SELECT captured_at,app,title,body,url FROM snapshots WHERE id=$p0 OR content_hash LIKE $p1 ORDER BY id DESC LIMIT 1", long.TryParse(query, out var id) ? id : -1, query + "%").ExecuteReader();
+        return r.Read() ? $"{r.GetString(0)} | {r.GetString(1)} | {r.GetString(2)}{(r.GetString(4) == "" ? "" : "\n" + r.GetString(4))}\n\n{r.GetString(3)}" : "Kapja nuk u gjet.";
     }
 
     public string Entities(string query = "")
@@ -242,10 +217,9 @@ partial class Store : IDisposable
 
     public void Wipe()
     {
-        Run("DELETE FROM tasks; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshots; DELETE FROM memory; DELETE FROM archive_search; VACUUM;").ExecuteNonQuery();
+        Run("DELETE FROM tasks; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshots; VACUUM; PRAGMA wal_checkpoint(TRUNCATE);").ExecuteNonQuery();
     }
     static string Category(string app) => app.ToLower() switch { "chrome" or "msedge" or "firefox" => "Web", "slack" or "teams" or "ms-teams" or "outlook" => "Komunikim", "code" or "idea64" or "devenv" => "Programim", "winword" or "excel" => "Dokumente", _ => "Tjeter" };
-    public void Dispose() => db.Dispose();
 }
 
 record EntityInfo(string Name, string Kind, string Summary, string FirstSeen, string LastSeen, long SnapshotCount);

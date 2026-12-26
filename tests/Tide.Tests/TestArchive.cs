@@ -10,10 +10,16 @@ static class IsolatedData
 
 sealed class TestArchive : IDisposable
 {
-    readonly string directory = Directory.CreateTempSubdirectory("tide-archive-").FullName;
+    readonly string directory;
+    readonly bool keep;
     public Store Store { get; }
 
-    public TestArchive() => Store = new Store(directory);
+    public TestArchive(string? existing = null, bool keep = false)
+    {
+        directory = existing ?? Directory.CreateTempSubdirectory("tide-archive-").FullName;
+        this.keep = keep;
+        Store = new Store(directory);
+    }
 
     SqliteConnection Open()
     {
@@ -22,17 +28,48 @@ sealed class TestArchive : IDisposable
         return db;
     }
 
-    public void AddCapture(DateTime at, string app, string title, string body)
+    public void AddCapture(DateTime at, string app, string title, string body, DateTime? lastSeen = null)
     {
         using var db = Open();
         using var insert = db.CreateCommand();
-        insert.CommandText = "INSERT INTO snapshots(captured_at,last_seen_at,app,title,body,content_hash) VALUES($at,$at,$app,$title,$body,$hash)";
+        insert.CommandText = "INSERT INTO snapshots(captured_at,last_seen_at,app,title,body,content_hash) VALUES($at,$seen,$app,$title,$body,$hash)";
         insert.Parameters.AddWithValue("$at", at.ToString("yyyy-MM-dd HH:mm:ss"));
+        insert.Parameters.AddWithValue("$seen", (lastSeen ?? at).ToString("yyyy-MM-dd HH:mm:ss"));
         insert.Parameters.AddWithValue("$app", app);
         insert.Parameters.AddWithValue("$title", title);
         insert.Parameters.AddWithValue("$body", body);
         insert.Parameters.AddWithValue("$hash", Guid.NewGuid().ToString("N"));
         insert.ExecuteNonQuery();
+    }
+
+    public long Count(string source)
+    {
+        using var db = Open();
+        using var select = db.CreateCommand();
+        select.CommandText = "SELECT COUNT(*) FROM " + source;
+        return (long)select.ExecuteScalar()!;
+    }
+
+    public void Checkpoint()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+        command.ExecuteNonQuery();
+    }
+
+    // Everything on disk, including pages SQLite no longer uses.
+    public string Bytes()
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (var file in Directory.GetFiles(directory))
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (file.EndsWith("-shm")) continue;
+            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+            text.Append(reader.ReadToEnd());
+        }
+        return text.ToString();
     }
 
     public Dictionary<string, long> SecondsByApp()
@@ -49,6 +86,7 @@ sealed class TestArchive : IDisposable
     public void Dispose()
     {
         Store.Dispose();
+        if (keep) return;
         SqliteConnection.ClearAllPools();
         try { Directory.Delete(directory, recursive: true); } catch (IOException) { }
     }
