@@ -1,142 +1,126 @@
-(async () => {
-  const el = id => document.getElementById(id);
-  const session = 'tideSession';
-  const proof = 'tideProof';
-  async function auth(route, data) {
-    const response = await fetch('/auth/' + route, {
-      method: data ? 'POST' : 'GET',
-      headers: {
-        Authorization: 'Bearer ' + (sessionStorage.getItem(session) || ''),
-        'Content-Type': 'application/json'
-      },
-      body: data ? JSON.stringify(data) : undefined
-    });
-    if (response.status === 401 && route === 'setup') throw Error('Kodi nuk është i vlefshëm. Kontrollo kodin te setup-code.txt.');
-    if (!response.ok) throw Error('Hyrja dështoi. Kontrollo konfigurimin dhe llogarinë e zgjedhur.');
-    return response.json();
-  }
+// The gate under the sea and the account. The code proves that the person can read files on this computer.
+import { $, wait } from './util.js';
+import { request, session } from './api.js';
+import { sun, view, sendLight } from './sea.js';
+import { float, nod, plop, refuse, rain } from './touch.js';
 
-  async function start(config) {
+const PROOF = 'tideProof';
+const fail = (el, message) => { $('gateError').textContent = message; refuse(el); };
+
+async function startProvider(config) {
+  const result = await request('/auth/start', config);
+  sessionStorage.setItem(PROOF, result.proof);
+  location.assign(result.url);
+}
+
+// Finishes a sign-in with Google or Microsoft. Returns what went wrong, or an empty text.
+async function returnFromProvider() {
+  if (!location.pathname.startsWith('/auth/return/')) return '';
+  const answer = new URLSearchParams(location.search), provider = location.pathname.split('/').pop(), proof = sessionStorage.getItem(PROOF);
+  history.replaceState(null, '', '/');
+  sessionStorage.removeItem(PROOF);
+  if (!proof || !answer.get('code')) return 'Hyrja u anulua ose nuk u autorizua.';
+  try {
+    session.start((await request('/auth/finish', { provider, proof, code: answer.get('code'), state: answer.get('state') })).session);
+    return '';
+  } catch { return 'Hyrja dështoi. Kontrollo konfigurimin dhe llogarinë e zgjedhur.'; }
+}
+
+// The code flies into the sun, one drop for each character.
+async function feed(length) {
+  if (view.calm) return;
+  const box = $('code').getBoundingClientRect(), drops = Math.min(length, 16);
+  for (let i = 0; i < drops; i++) {
+    const drop = float('flying'), x = box.x + 18 + i * (box.width - 36) / 16, y = box.y + box.height / 2;
+    drop.animate([
+      { transform: `translate(${x}px,${y}px)`, opacity: 1 },
+      { transform: `translate(${(x + sun.x) / 2 + (i % 2 ? 70 : -70)}px,${(y + sun.y) / 2}px) scale(1.5)`, offset: .5 },
+      { transform: `translate(${sun.x}px,${sun.y}px) scale(.2)`, opacity: .4 }
+    ], { duration: 720, delay: i * 45, easing: 'ease-in-out', fill: 'both' }).onfinish = () => { drop.remove(); nod(); plop(420 + i * 40); };
+  }
+  await wait(760 + drops * 45);
+}
+
+function askCode(info) {
+  $('unlock').hidden = false;
+  $('codePath').textContent = info.mac ? '~/Library/Application Support/Tide/setup-code.txt' : '%LOCALAPPDATA%\\Tide\\setup-code.txt';
+  const form = $('unlock'), field = $('code'), file = $('setupFile');
+  field.focus();
+  $('copyPath').onclick = async () => {
     try {
-      const result = await auth('start', config);
-      sessionStorage.setItem(proof, result.proof);
-      location.assign(result.url);
-    } catch (error) {
-      el(el('login').hidden ? 'connectError' : 'loginError').textContent = error.message;
-    }
-  }
-
-  if (location.pathname.startsWith('/auth/return/')) {
-    const params = new URLSearchParams(location.search);
-    const provider = location.pathname.split('/').pop();
-    history.replaceState(null, '', '/');
-    const binding = sessionStorage.getItem(proof);
-    sessionStorage.removeItem(proof);
-    try {
-      if (!binding || !params.get('code')) throw Error('Hyrja u anulua ose nuk u autorizua.');
-      const result = await auth('finish', { provider, proof: binding, code: params.get('code'), state: params.get('state') });
-      sessionStorage.setItem(session, result.session);
-    } catch (error) {
-      el('loginError').textContent = el('connectError').textContent = error.message;
-    }
-  }
-  const info = await auth('status');
-  if (!info.signedIn) {
-    sessionStorage.removeItem(session);
-    el('login').hidden = false;
-    if (info.provider) {
-      el('signIn').hidden = false;
-      el('signIn').textContent = 'Hyr me ' + (info.provider === 'google' ? 'Google' : 'Microsoft');
-      el('signIn').onclick = () => start({});
-    } else {
-      el('unlock').hidden = false;
-      el('codePath').textContent = info.mac ? '~/Library/Application Support/Tide/setup-code.txt' : '%LOCALAPPDATA%\\Tide\\setup-code.txt';
-      el('fileHelp').textContent = info.mac
-        ? 'Në Finder shtyp ⇧⌘G, ngjit shtegun më poshtë dhe hap skedarin. Kopjo kodin që gjen brenda.'
-        : 'Në File Explorer ngjit shtegun më poshtë dhe hap skedarin. Kopjo kodin që gjen brenda.';
-      el('copyPath').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(el('codePath').textContent);
-          el('copied').textContent = 'Shtegu u kopjua.';
-        } catch { el('copied').textContent = 'Përzgjidh dhe kopjo shtegun me dorë.'; }
-      };
-      const form = el('unlock');
-      const fileInput = el('setupFile');
-      el('chooseFile').onclick = () => fileInput.click();
-      fileInput.onchange = async () => {
-        const file = fileInput.files[0];
-        fileInput.value = '';
-        if (!file) return;
-        if (file.name !== 'setup-code.txt' || file.size > 128) {
-          el('loginError').textContent = 'Zgjidh setup-code.txt nga dosja e Tide.';
-          return;
-        }
-        try {
-          el('code').value = await file.text();
-          form.requestSubmit();
-        } catch {
-          el('loginError').textContent = 'Skedari nuk u lexua. Hape përsëri nga dosja e Tide.';
-        }
-      };
-      form.onsubmit = async event => {
-        event.preventDefault();
-        const code = el('code').value.replace(/\s/g, '').toUpperCase();
-        if (!/^[A-F0-9]{24}$/.test(code)) {
-          el('loginError').textContent = 'Kodi ka 24 shenja. Zgjidh skedarin setup-code.txt ose kopjo përmbajtjen e tij.';
-          return;
-        }
-        const buttons = form.querySelectorAll('button');
-        buttons.forEach(button => button.disabled = true);
-        el('loginError').textContent = '';
-        try {
-          const result = await auth('setup', {code});
-          sessionStorage.setItem(session, result.session);
-          location.replace('/');
-        } catch (error) {
-          buttons.forEach(button => button.disabled = false);
-          el('loginError').textContent = error instanceof TypeError
-            ? 'Nuk u lidhëm me Tide. Kontrollo nëse aplikacioni po punon.'
-            : error.message;
-        }
-      };
-    }
-    return;
-  }
-
-  el('sessionInfo').textContent = info.provider
-    ? 'Arkivi është lidhur me ' + (info.provider === 'google' ? 'Google.' : 'Microsoft.')
-    : 'Ke hyrë me kodin lokal. Lidh llogarinë për hyrjet e ardhshme.';
-  if (!info.provider) {
-    el('connect').hidden = false;
-    el('connect').open = true;
-    el('redirect').textContent = info.microsoftRedirect;
-    el('google').onsubmit = async event => {
-      event.preventDefault();
-      try {
-        const client = JSON.parse(await el('clientFile').files[0].text()).installed;
-        await start({provider: 'google', clientId: client.client_id, secret: client.client_secret});
-      } catch {
-        el('connectError').textContent = 'Zgjidh skedarin JSON të një klienti Google Desktop.';
-      }
-    };
-    el('microsoft').onsubmit = event => {
-      event.preventDefault();
-      start({provider: 'microsoft', clientId: el('clientId').value.trim()});
-    };
-  }
-  if (info.mac) {
-    el('platformHelp').textContent = 'Për kapjen lejo Accessibility te System Settings → Privacy & Security.';
-    el('customApp').placeholder = 'Bundle ID, p.sh. com.apple.TextEdit';
-  }
-  el('logout').onclick = async () => {
-    try { await auth('logout', {}); }
-    finally { sessionStorage.removeItem(session); location.replace('/'); }
+      await navigator.clipboard.writeText($('codePath').textContent);
+      $('gateError').textContent = info.mac ? 'U kopjua. Në Finder shtyp ⇧⌘G dhe ngjite.' : 'U kopjua. Ngjite te adresa e File Explorer.';
+    } catch { $('gateError').textContent = 'Përzgjidh dhe kopjo vendin me dorë.'; }
   };
-  document.querySelector('main').hidden = false;
-  const script = document.createElement('script');
-  script.src = '/app.js';
-  document.body.appendChild(script);
-})().catch(() => {
-  document.getElementById('login').hidden = false;
-  document.getElementById('loginError').textContent = 'Paneli nuk u lidh me Tide. Ringarko faqen.';
-});
+  $('chooseFile').onclick = () => file.click();
+  file.onchange = async () => {
+    const chosen = file.files[0];
+    file.value = '';
+    if (!chosen) return;
+    if (chosen.name !== 'setup-code.txt' || chosen.size > 128) return fail(form, 'Zgjidh setup-code.txt nga dosja e Tide.');
+    field.value = (await chosen.text()).trim();
+    form.requestSubmit();
+  };
+  return new Promise(done => form.onsubmit = async event => {
+    event.preventDefault();
+    if (form.inert) return;
+    const code = field.value.replace(/\s/g, '').toUpperCase();
+    if (!/^[A-F0-9]{24}$/.test(code)) return fail(form, 'Kodi ka 24 shenja. Kopjoje nga skedari setup-code.txt ose zgjidh skedarin.');
+    $('gateError').textContent = '';
+    form.inert = true;
+    try {
+      const result = await request('/auth/setup', { code });
+      session.start(result.session);
+      field.blur();
+      field.value = '';
+      await feed(code.length);
+      done();
+    } catch (error) {
+      form.inert = false;
+      field.focus();
+      fail(form, error.status === 401 ? 'Ky kod nuk është i saktë. Shiko sërish te setup-code.txt.' : error.message);
+    }
+  });
+}
+
+// Resolves when the person is inside. The result says whether the gate was shown and what failed on the way back from a provider.
+export async function enter() {
+  const problem = await returnFromProvider();
+  const info = await request('/auth/status');
+  if (info.signedIn) return { info, problem, wasAtGate: false };
+  session.end();
+  if (info.provider) {
+    const button = $('signIn'), name = info.provider === 'google' ? 'Google' : 'Microsoft';
+    button.hidden = false;
+    button.textContent = 'Hyr me ' + name;
+    button.onclick = () => startProvider({}).catch(error => fail(button, error.message));
+    if (problem) fail(button, problem);
+    return new Promise(() => {}); // The provider brings the person back with a new page.
+  }
+  if (problem) $('gateError').textContent = problem;
+  await askCode(info);
+  sendLight(900);
+  return { info, problem: '', wasAtGate: true };
+}
+
+export function showAccount(info, problem) {
+  $('sessionInfo').textContent = 'Arkivi ruhet vetëm në këtë kompjuter. ' + (info.provider
+    ? `Hyrja bëhet me ${info.provider === 'google' ? 'Google' : 'Microsoft'}.` : 'Ke hyrë me kodin lokal.');
+  $('connect').hidden = !!info.provider;
+  if (problem) { $('connect').open = true; $('connectError').textContent = problem; }
+  if (info.provider) return;
+  $('redirect').textContent = info.microsoftRedirect;
+  const link = config => startProvider(config).catch(() => { $('connectError').textContent = 'Lidhja dështoi. Kontrollo të dhënat e klientit.'; refuse($('connect')); });
+  $('google').onsubmit = async event => {
+    event.preventDefault();
+    try {
+      const client = JSON.parse(await $('clientFile').files[0].text()).installed;
+      link({ provider: 'google', clientId: client.client_id, secret: client.client_secret });
+    } catch { $('connectError').textContent = 'Zgjidh skedarin JSON të një klienti Google Desktop.'; }
+  };
+  $('microsoft').onsubmit = event => {
+    event.preventDefault();
+    link({ provider: 'microsoft', clientId: $('clientId').value.trim() });
+  };
+}
+rain($('code'));

@@ -55,18 +55,16 @@ static class LocalApi
             res.Headers["X-Content-Type-Options"] = "nosniff";
             res.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'";
             var q = req.QueryString; var path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
-            var asset = path switch {
-                "" or "/index.html" or "/auth/return/google" or "/auth/return/microsoft" => "index.html",
-                "/style.css" or "/app.js" or "/auth.js" => path[1..],
-                _ => null
-            };
-            if (asset != null)
+            var asset = path is "" or "/auth/return/google" or "/auth/return/microsoft" ? "index.html" : path[1..];
+            // Dashboard files are the only public paths with an extension.
+            if (Regex.IsMatch(asset, @"^[A-Za-z-]+\.(html|css|js|svg|woff2|txt)$") &&
+                Assembly.GetExecutingAssembly().GetManifestResourceStream("Tide.UI." + asset) is { } page)
             {
-                using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Tide.UI." + asset)
-                    ?? throw new FileNotFoundException("Paneli i Tide nuk u gjet.");
-                res.ContentType = (Path.GetExtension(asset) switch {
-                    ".css" => "text/css", ".js" => "text/javascript", _ => "text/html"
-                }) + "; charset=utf-8";
+                using var stream = page;
+                res.ContentType = Path.GetExtension(asset) switch {
+                    ".css" => "text/css; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".svg" => "image/svg+xml",
+                    ".woff2" => "font/woff2", ".txt" => "text/plain; charset=utf-8", _ => "text/html; charset=utf-8"
+                };
                 res.ContentLength64 = stream.Length;
                 await stream.CopyToAsync(res.OutputStream);
                 res.Close();
@@ -124,10 +122,34 @@ static class LocalApi
             }
             if (path == "/home" && req.HttpMethod == "GET")
             {
-                if (!DateTime.TryParseExact(q["day"], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None, out var day) || day > DateTime.Today)
+                if (Date(q["day"]) is not { } day || day > DateTime.Today)
                 { res.StatusCode=400; await Write(res, new {error="invalid_day"}); return; }
                 await Write(res, store.Home(day)); return;
+            }
+            if (path == "/memories" && req.HttpMethod == "GET")
+            {
+                if (Date(q["before"]) is not { } newest)
+                { res.StatusCode=400; await Write(res,new { error="invalid_day" }); return; }
+                var (days, older) = store.MemoryDays(newest, Math.Clamp(int.TryParse(q["days"], out var count) ? count : 4, 1, 14), q["topic"]?.Trim() ?? "");
+                await Write(res,new { days, older, storyteller=Store.HasModel }); return;
+            }
+            if (path == "/memory" && req.HttpMethod == "GET")
+            {
+                var memory = long.TryParse(q["id"], out var id) ? store.OpenMemory(id) : null;
+                if (memory == null) { res.StatusCode=404; await Write(res,new { error="Ky kujtim nuk gjendet më." }); return; }
+                await Write(res,memory); return;
+            }
+            if (path == "/memory/delete" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                await Write(res,new { captures=store.DeleteMemory(body.RootElement.GetProperty("id").GetInt64()) }); return;
+            }
+            if (path == "/time" && req.HttpMethod == "GET")
+            {
+                if (Date(q["from"]) is not { } first || Date(q["to"]) is not { } last || first > last)
+                { res.StatusCode=400; await Write(res,new { error="invalid_day" }); return; }
+                var (apps, days) = store.Time(first, last);
+                await Write(res,new { apps, days }); return;
             }
             if (path == "/tasks" && req.HttpMethod == "POST")
             {
@@ -177,15 +199,14 @@ static class LocalApi
                     if (CapturePolicy.SaveSites(sites) is { } unreadable)
                     { res.StatusCode=400; await Write(res,new { error=$"Kjo faqe nuk kuptohet: {unreadable}" }); return; }
                     CapturePolicy.SaveRetention(days);
+                    store.ApplyRetention(days); // The person has just agreed to it, so it does not wait for the hourly cleanup.
                 }
                 await Write(res,new { sites=CapturePolicy.Sites, retentionDays=CapturePolicy.RetentionDays }); return;
             }
             if (path is "/archive/count" or "/archive/delete" && req.HttpMethod == "POST")
             {
                 using var body = await JsonDocument.ParseAsync(req.InputStream);
-                DateTime? Day(string name) => DateTime.TryParseExact(body.RootElement.GetProperty(name).GetString(), "yyyy-MM-dd",
-                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
-                if (Day("from") is not { } first || Day("to") is not { } last || first > last)
+                if (Date(body.RootElement.GetProperty("from").GetString()) is not { } first || Date(body.RootElement.GetProperty("to").GetString()) is not { } last || first > last)
                 { res.StatusCode=400; await Write(res,new { error="Zgjidh një periudhë të vlefshme." }); return; }
                 await Write(res,new { captures = path == "/archive/count" ? store.CountPeriod(first,last) : store.DeletePeriod(first,last) }); return;
             }
@@ -196,10 +217,18 @@ static class LocalApi
                 var message = store.SaveEntity(root.GetProperty("name").GetString() ?? "", root.GetProperty("kind").GetString() ?? "topic", root.TryGetProperty("summary", out var s) ? s.GetString() ?? "" : "");
                 await Write(res, new { message }); return;
             }
-            object result = path switch
+            if (path == "/wiki/topic/delete" && req.HttpMethod == "POST")
+            {
+                using var body = await JsonDocument.ParseAsync(req.InputStream);
+                await Write(res,new { ok=store.DeleteTopic(body.RootElement.GetProperty("name").GetString() ?? "") }); return;
+            }
+            object? result = path switch
             {
                 "/health" => new { status="ok", service="tide" },
                 "/search" => new { query=q["q"] ?? "", results=store.Search(q["q"] ?? "", q["since"] ?? "") },
+                "/find" => new { findings=store.Find(q["q"] ?? "") },
+                "/archive/older" => new { captures=store.CountOlder(int.TryParse(q["days"], out var days) ? days : 0) },
+                "/wiki/topics" => new { topics=store.Topics() },
                 "/snapshots" => new { snapshots=(q["ids"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(store.Open).ToArray() },
                 "/wiki/search" => new { query=q["q"] ?? "", results=store.Entities(q["q"] ?? "") },
                 "/wiki/entities" => new { entities=store.ListEntities(q["q"] ?? "") },
@@ -208,13 +237,16 @@ static class LocalApi
                 "/chronicle" => new { level=q["level"] ?? "day", period=q["period"] ?? DateTime.Today.ToString("yyyy-MM-dd"), summary=store.Summarize(q["level"] ?? "day", q["period"] ?? DateTime.Today.ToString("yyyy-MM-dd")) },
                 "/time/report" => new { report=store.TimeReport(q["from"] ?? DateTime.Today.ToString("yyyy-MM-dd"), q["to"] ?? DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")) },
                 "/recent-activity" => new { report=store.TimeReport(DateTime.Now.AddMinutes(-(int.TryParse(q["minutes"], out var mins) ? mins : 30)).ToString("yyyy-MM-dd HH:mm:ss"), DateTime.Now.AddSeconds(1).ToString("yyyy-MM-dd HH:mm:ss")) },
-                _ => new { error="not_found" }
+                _ => null
             };
-            if (path is not ("/health" or "/search" or "/snapshots" or "/wiki/search" or "/wiki/entities" or "/wiki/page" or "/chronicle" or "/time/report" or "/recent-activity")) res.StatusCode = 404;
-            await Write(res, result);
+            if (result == null) res.StatusCode = 404;
+            await Write(res, result ?? new { error="not_found" });
         }
         catch (Exception e) { try { context.Response.StatusCode = 500; await Write(context.Response, new { error=e.Message }); } catch { } }
     }
+
+    static DateTime? Date(string? text) => DateTime.TryParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.None, out var day) ? day : null;
 
     static async Task Write(HttpListenerResponse response, object value)
     {

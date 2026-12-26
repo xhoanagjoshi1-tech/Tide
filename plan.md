@@ -43,9 +43,9 @@ tide wipe
 
 ## Mjetet MCP
 
-`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/privacy`, `/archive/count` dhe `/archive/delete`.
+`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
 
-Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Për lidhjen me Google ose Microsoft ndiq [udhëzimet e hyrjes](README.md#dashboard-access). Pas hyrjes paneli lejon kërkimin dhe hapjen e kapjeve, shikimin e entiteteve, përmbledhjeve dhe kohës së gjurmuar.
+Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Për lidhjen me Google ose Microsoft ndiq [udhëzimet e hyrjes](README.md#dashboard-access). Pas hyrjes paneli tregon ditën e sotme, detyrat, kujtimet e çdo dite, temat që përshkruan vetë, kohën në programe, kërkimin dhe cilësimet ([si është ndërtuar](README.md#the-dashboard)). Një kujtim bashkon të gjitha kapjet e së njëjtës dritare gjatë një dite.
 
 Serveri `tide mcp` përdor JSON-RPC përmes stdin/stdout. Ekspozon `search_memory`, `open_snapshot`, `list_entities`, `get_entity`, `save_entity`, `summarize_period` dhe `activity_report`.
 
@@ -57,7 +57,7 @@ Krijo publikim të vetëm, self-contained për Windows x64:
 dotnet publish backend/Tide.csproj -p:PublishProfile=win-x64
 ```
 
-Për instalim nga release-i, shpaketo ZIP-in dhe hape `Setup.cmd`. Ai instalon aplikacionin për përdoruesin aktual, krijon hyrjet Start Menu dhe hap panelin lokal. Në skedën **Kapja**, zgjidh aplikacionet e lejuara me checkbox-e; nuk duhet futur emër procesi për aplikacionet e njohura. Ikona pranë orës së Windows-it ofron pauzë, vazhdim, hapje paneli dhe ndalim. Instalimi nuk kërkon privilegje administratori. Nisja automatike në hyrje mbetet opsionale: `install.ps1 -AutoStart`. `uninstall.ps1` heq aplikacionin dhe lë arkivin te `%LOCALAPPDATA%\Tide`.
+Për instalim nga release-i, shpaketo ZIP-in dhe hape `Setup.cmd`. Ai instalon aplikacionin për përdoruesin aktual, krijon hyrjet Start Menu dhe hap panelin lokal. Shtyp **Zgjidh programet** dhe ndiz programet që Tide mund të lexojë; nuk duhet futur emër procesi për aplikacionet e njohura. Ikona pranë orës së Windows-it ofron pauzë, vazhdim, hapje paneli dhe ndalim. Instalimi nuk kërkon privilegje administratori. Nisja automatike në hyrje mbetet opsionale: `install.ps1 -AutoStart`. `uninstall.ps1` heq aplikacionin dhe lë arkivin te `%LOCALAPPDATA%\Tide`.
 
 ## Gjendja dhe kufijtë
 

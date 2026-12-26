@@ -49,8 +49,11 @@ static class CapturePolicy
         if (SecretApps.Any(x => app.Contains(x, StringComparison.OrdinalIgnoreCase))) return false;
         if (PrivateTitles.Any(x => title.Contains(x, StringComparison.OrdinalIgnoreCase))) return false;
         if (!IsBrowser(app)) return true;
-        return IsPage(url, out var page) && !Sites.Any(rule => Matches(page.IdnHost, rule));
+        return IsPage(url, out var page) && !IsDashboard(page) && !Sites.Any(rule => Matches(page.IdnHost, rule));
     }
+
+    // Tide's own window shows old captures. Reading it would archive them again, even right after they were deleted.
+    static bool IsDashboard(Uri page) => page.IsLoopback && page.Port is >= 3333 and <= 3400;
 
     public static bool IsPage(string url, out Uri page) =>
         Uri.TryCreate(url, UriKind.Absolute, out page!) && page.Scheme is "http" or "https" or "file";

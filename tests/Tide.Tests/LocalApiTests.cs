@@ -65,6 +65,11 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
     [InlineData("/search?q=x")]
     [InlineData("/wiki/entities")]
     [InlineData("/snapshots?ids=1")]
+    [InlineData("/memories?before=2026-12-14")]
+    [InlineData("/memory?id=1")]
+    [InlineData("/find?q=x")]
+    [InlineData("/time?from=2026-12-14&to=2026-12-14")]
+    [InlineData("/wiki/topics")]
     public async Task Archive_requires_the_token(string path)
     {
         using var anonymous = new HttpClient { BaseAddress = api.Client.BaseAddress };
@@ -81,6 +86,49 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
         Assert.DoesNotContain(api.Token, await anonymous.GetStringAsync(path));
     }
 
+    [Theory]
+    [InlineData("/", "text/html")]
+    [InlineData("/style.css", "text/css")]
+    [InlineData("/app.js", "text/javascript")]
+    [InlineData("/sea.js", "text/javascript")]
+    [InlineData("/icon.svg", "image/svg+xml")]
+    [InlineData("/young-serif.woff2", "font/woff2")]
+    public async Task Dashboard_needs_nothing_from_the_internet(string path, string type)
+    {
+        using var anonymous = new HttpClient { BaseAddress = api.Client.BaseAddress };
+        var response = await anonymous.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(type, response.Content.Headers.ContentType!.MediaType);
+        if (type.StartsWith("text/")) Assert.DoesNotMatch(@"(?:src|href|url|import|from)\s*[=(]?\s*[""']?https?://(?!console\.cloud\.google\.com|entra\.microsoft\.com)", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Memory_is_listed_opened_and_deleted()
+    {
+        using (var store = new Store()) store.Add("code", "Kujtim për API", "zyxapi teksti");
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+        var listed = await api.Client.GetFromJsonAsync<JsonObject>($"/memories?before={today}&days=1");
+        var memory = listed!["days"]![0]!["memories"]!.AsArray().Single(x => (string)x!["title"]! == "Kujtim për API")!;
+        Assert.Equal(["id", "app", "title", "from", "to", "captures"], memory.AsObject().Select(x => x.Key));
+
+        var opened = await api.Client.GetFromJsonAsync<JsonObject>($"/memory?id={memory["id"]}");
+        Assert.Equal("zyxapi teksti", (string)opened!["body"]!);
+
+        var deleted = await (await api.Client.PostAsJsonAsync("/memory/delete", new { id = (long)memory["id"]! })).Content.ReadFromJsonAsync<JsonObject>();
+        Assert.Equal(1, (int)deleted!["captures"]!);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync($"/memory?id={memory["id"]}")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/memories")]
+    [InlineData("/time?from=2026-12-15&to=2026-12-14")]
+    public async Task Unclear_dates_are_refused(string path) => Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.GetAsync(path)).StatusCode);
+
+    [Theory]
+    [InlineData("/nothing")]
+    [InlineData("/missing.js")]
+    public async Task Unknown_path_is_not_found(string path) => Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync(path)).StatusCode);
+
     [Fact]
     public async Task Privacy_settings_are_saved_and_checked()
     {
@@ -93,6 +141,18 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
         Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.PostAsJsonAsync("/privacy", new { sites = new[] { "dy fjalë" }, retentionDays = 90 })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.PostAsJsonAsync("/privacy", new { sites = Array.Empty<string>(), retentionDays = 7 })).StatusCode);
         Assert.Equal(90, CapturePolicy.RetentionDays);
+        CapturePolicy.SaveRetention(0);
+    }
+
+    [Fact]
+    public async Task Shorter_retention_erases_old_captures_at_once()
+    {
+        using var archive = new TestArchive(Store.DataDirectory, keep: true);
+        archive.AddCapture(DateTime.Today.AddDays(-40), "code", "Shumë i vjetër", "zyxretention");
+        Assert.Equal(1, (int)(await api.Client.GetFromJsonAsync<JsonObject>("/archive/older?days=30"))!["captures"]!);
+        (await api.Client.PostAsJsonAsync("/privacy", new { sites = Array.Empty<string>(), retentionDays = 30 })).EnsureSuccessStatusCode();
+        Assert.Equal(0, (int)(await api.Client.GetFromJsonAsync<JsonObject>("/archive/older?days=30"))!["captures"]!);
+        Assert.DoesNotContain("zyxretention", archive.Bytes());
         CapturePolicy.SaveRetention(0);
     }
 

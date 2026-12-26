@@ -1,6 +1,6 @@
 # Pamja e re e Tide (prototip)
 
-Këtu mund të shohësh dhe të provosh si do të duket Tide. Të dhënat janë shembull: prototipi nuk lexon arkivin, nuk regjistron ekranin dhe nuk dërgon asgjë në internet. Tide i vërtetë (`backend/` dhe `frontend/`) ka ende pamjen e vjetër.
+Këtu mund të shohësh dhe të provosh si do të duket Tide. Të dhënat janë shembull: prototipi nuk lexon arkivin, nuk regjistron ekranin dhe nuk dërgon asgjë në internet. E njëjta pamje është tani edhe te Tide i vërtetë, me të dhënat e tua: shih [si ta nisësh](#si-të-nisësh-edhe-pjesët-e-vërteta).
 
 ## Si ta marrësh dhe ta hapësh
 
@@ -51,7 +51,7 @@ $env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"
 dotnet run --project backend/Tide.csproj -- desktop
 ```
 
-Kodi i hyrjes është te `setup-code.txt` në atë dosje. Regjistrimi fillon në pauzë, derisa të zgjedhësh programet te **Kapja**. Mos e hiq rreshtin e parë nëse ke tashmë një arkiv Tide: ky version e kalon arkivin në një format që versionet e vjetra nuk e lexojnë. Për Mac shih [README kryesor](../README.md).
+Kodi i hyrjes është te `setup-code.txt` në atë dosje. Regjistrimi fillon në pauzë, derisa të zgjedhësh programet te cilësimet dhe të shtypësh **Nis regjistrimin**. Mos e hiq rreshtin e parë nëse ke tashmë një arkiv Tide: ky version e kalon arkivin në një format që versionet e vjetra nuk e lexojnë. Për Mac shih [README kryesor](../README.md).
 
 **Portali i llogarive:**
 
@@ -63,8 +63,6 @@ Hapet te `http://localhost:5170`. Emaili i konfirmimit nuk dërgohet, por shfaqe
 
 ## Çfarë mungon
 
-- Lidhja e kësaj pamjeje me arkivin e vërtetë.
-- Fshirja e një kujtimi të vetëm dhe filtrat sipas temës, që nuk ekzistojnë ende në program.
-- Provat në Firefox, Safari dhe telefon. Deri tani është provuar vetëm në Edge.
+- Provat në Firefox, Safari, Mac dhe telefon. Deri tani pamja është provuar vetëm në Edge, në Windows.
 
 Shkronjat janë Young Serif, me licencën te `OFL-YoungSerif.txt`.

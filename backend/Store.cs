@@ -46,6 +46,8 @@ partial class Store : IDisposable
               id INTEGER PRIMARY KEY, app TEXT NOT NULL, started_at TEXT NOT NULL,
               ended_at TEXT NOT NULL, seconds INTEGER NOT NULL, snapshot_id INTEGER REFERENCES snapshots(id));
             CREATE INDEX IF NOT EXISTS activity_time ON activity(started_at);
+            -- Deleting a capture looks for the activity that points to it.
+            CREATE INDEX IF NOT EXISTS activity_snapshot ON activity(snapshot_id);
             CREATE TABLE IF NOT EXISTS summaries(
               level TEXT NOT NULL, period TEXT NOT NULL, text TEXT NOT NULL,
               generated_at TEXT NOT NULL, PRIMARY KEY(level, period));
@@ -185,10 +187,13 @@ partial class Store : IDisposable
     internal static List<T> Spread<T>(List<T> items, int max) => items.Count <= max ? items
         : Enumerable.Range(0, max).Select(i => items[(int)((long)i * (items.Count - 1) / (max - 1))]).ToList();
 
+    static string? Model => Environment.GetEnvironmentVariable("TIDE_OLLAMA_MODEL");
+    public static bool HasModel => !string.IsNullOrWhiteSpace(Model);
+
     static string? LocalSummary(string facts)
     {
-        var model = Environment.GetEnvironmentVariable("TIDE_OLLAMA_MODEL");
-        if (string.IsNullOrWhiteSpace(model)) return null;
+        if (!HasModel) return null;
+        var model = Model;
         var endpoint = Environment.GetEnvironmentVariable("TIDE_OLLAMA_URL") ?? "http://127.0.0.1:11434/api/generate";
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || !(uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))) return null;
         try
