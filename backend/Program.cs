@@ -31,7 +31,7 @@ switch (args.FirstOrDefault())
 #if WINDOWS
     case "tray": Tray.Run(); break;
 #endif
-    case "search": Console.WriteLine(store.Search(string.Join(' ', args.Skip(1)))); break;
+    case "search": Console.WriteLine(Daemon.Search(store, string.Join(' ', args.Skip(1)))); break;
     case "open": Console.WriteLine(store.Open(args.ElementAtOrDefault(1) ?? "")); break;
     case "entities": Console.WriteLine(store.Entities(args.ElementAtOrDefault(1) ?? "")); break;
     case "entity": Console.WriteLine(store.Entity(string.Join(' ', args.Skip(1)))); break;

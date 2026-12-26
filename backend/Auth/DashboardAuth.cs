@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -13,7 +14,9 @@ sealed class DashboardAuth
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 65536 };
     readonly Dictionary<string, Attempt> attempts = new();
-    readonly Dictionary<string, DateTime> sessions = new();
+    // Every request checks its session, also while someone signs in.
+    readonly ConcurrentDictionary<string, DateTime> sessions = new();
+    readonly SemaphoreSlim gate = new(1);
     readonly string accountPath = Path.Combine(Store.DataDirectory, "account.json");
     readonly string setupPath = Path.Combine(Store.DataDirectory, "setup-code.txt");
     readonly string origin;
@@ -66,10 +69,18 @@ sealed class DashboardAuth
     static string Encode(string input) => Uri.EscapeDataString(input);
     const string Microsoft = "https://login.microsoftonline.com/common/oauth2/v2.0/";
 
+    // One at a time, so that two sign-ins cannot both become the first owner.
     public async Task<object> Handle(HttpListenerRequest request, string route, string session)
     {
+        await gate.WaitAsync();
+        try { return await Answer(request, route, session); }
+        finally { gate.Release(); }
+    }
+
+    async Task<object> Answer(HttpListenerRequest request, string route, string session)
+    {
         var now = DateTime.UtcNow;
-        foreach (var key in sessions.Keys.Where(k => !Valid(k)).ToArray()) sessions.Remove(key);
+        foreach (var key in sessions.Keys.Where(k => !Valid(k)).ToArray()) sessions.TryRemove(key, out _);
         foreach (var key in attempts.Keys.Where(k => attempts[k].Expires <= now).ToArray()) attempts.Remove(key);
         if (route == "/auth/status" && request.HttpMethod == "GET")
             return new { signedIn = Valid(session), provider = owner?.Provider, mac = OperatingSystem.IsMacOS(),
@@ -83,7 +94,7 @@ sealed class DashboardAuth
         switch (route)
         {
             case "/auth/logout":
-                sessions.Remove(session);
+                sessions.TryRemove(session, out _);
                 return new { ok = true };
             case "/auth/setup" when owner == null && setup != null:
                 if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(setup), Encoding.UTF8.GetBytes(Field("code"))))

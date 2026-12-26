@@ -130,7 +130,7 @@ async function start() {
   const { info, problem, wasAtGate } = await enter();
   if (info.mac) $('customApp').querySelector('input').placeholder = 'Bundle ID, p.sh. com.apple.TextEdit';
   await settings.loadApps(); // Names of programs are needed by everything below.
-  await Promise.all([refreshRecorder(), day.loadToday(), memories.loadTopics(), memories.loadDays(), settings.loadPrivacy(), settings.countPeriod()]);
+  await Promise.all([refreshRecorder(), day.loadToday(), memories.loadTopics(), memories.loadDays(), settings.loadPrivacy(), settings.countPeriod(), settings.loadModel()]);
   showAccount(info, problem);
   $('gate').classList.add('bye');
   await wait(wasAtGate && !view.calm ? 300 : 0);

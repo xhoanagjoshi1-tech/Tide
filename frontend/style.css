@@ -219,7 +219,10 @@ footer button:disabled { opacity: .5; }
 .hold { position: relative; width: 100%; overflow: hidden; border-radius: 99px; padding: 14px; font-weight: 650; background: #ffffff1c; touch-action: none; user-select: none; }
 .hold::before { content: ""; position: absolute; left: -10%; right: -10%; top: -14px; bottom: 0; background: #e5431a; border-radius: 46% 54% 0 0/16px 12px 0 0; transform: translateY(102%); transition: transform .45s var(--out); }
 .hold.down::before { transform: none; transition: transform 1.5s linear; }
-.hold span { position: relative; }
+.hold span, .tank span { position: relative; }
+.tank { position: relative; width: 100%; overflow: hidden; border-radius: 99px; padding: 14px; font-weight: 650; background: #ffffff1c; }
+.tank::before { content: ""; position: absolute; left: -30px; top: -20%; bottom: -20%; width: calc(30px + var(--full, 0) * 1%); background: #0e8088; border-radius: 0 40px 40px 0/0 50% 50% 0; transition: width .9s var(--out); }
+#dropModel { margin-top: 14px; }
 
 /* What a search brings up */
 #found { position: fixed; inset: 0; z-index: 5; overflow: auto; padding: 100px 20px 60px; background: #03121fe6; animation: fade .35s; }

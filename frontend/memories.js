@@ -1,5 +1,5 @@
 // The deep: one bubble for each page, document or conversation of a day. Older days lie deeper.
-import { $, all, clamp, esc, mark, today, shift, dayName, longDate, clock, hourOf, duration, count, wait } from './util.js';
+import { $, all, clamp, esc, mark, markPassage, today, shift, dayName, longDate, clock, hourOf, duration, count, wait } from './util.js';
 import { request } from './api.js';
 import { appName, appColor } from './apps.js';
 import { view, hooks, sendLight, redraw } from './sea.js';
@@ -192,7 +192,7 @@ async function fromFacts({ day, memories }) {
 // ---------- One memory ----------
 const neighbour = (memory, when) => memory ? `<button class="liq" data-id="${memory.id}" style="--c:${appColor(memory.app)};--size:44px"><span class="orb"></span><span><small>${when}, ${clock(memory.at)}</small><b>${esc(memory.title)}</b></span></button>` : '';
 
-async function openMemory(id, from, words = '') {
+async function openMemory(id, from, words = [], passage = '') {
   const at = middle(from.querySelector?.('.orb') || from), memory = await request('/memory?id=' + id), { moments } = memory, day = memory.at.slice(0, 10);
   let place = moments.findIndex(x => x.id === id);
   openSheet(`<p class="meta">${esc(appName(memory.app))}, ${dayName(day).toLowerCase()} në <span id="moment">${clock(memory.at)}</span></p>
@@ -211,7 +211,7 @@ async function openMemory(id, from, words = '') {
   const show = ({ at, url, body, previous, next }) => {
     memory.body = body;
     $('moment').textContent = clock(at);
-    $('captured').innerHTML = mark(body, words);
+    $('captured').innerHTML = passage ? markPassage(body, passage) : mark(body, words);
     const link = /^https?:\/\//.test(url) ? Object.assign(document.createElement('a'), { href: url, textContent: url, target: '_blank', rel: 'noopener noreferrer' }) : '';
     $('address').replaceChildren(link);
     $('around').innerHTML = neighbour(previous, 'Më parë') + neighbour(next, 'Më pas');
@@ -333,7 +333,7 @@ $('aboutTopic').onclick = event => {
 
 // ---------- Search ----------
 const query = $('query'), found = $('found'), findings = $('findings');
-let asked = 0;
+let asked = 0, hits = [], marks = [];
 export const closeSearch = () => { found.hidden = true; asked++; };
 $('searchForm').onsubmit = event => {
   event.preventDefault();
@@ -346,11 +346,12 @@ $('searchForm').onsubmit = event => {
     plop(200, .1);
     const [data] = await Promise.all([request('/find?q=' + encodeURIComponent(words)), wait(view.calm ? 0 : 480)]);
     if (turn !== asked) return;
-    const hits = data.findings, title = hits.length ? count(hits.length, 'kujtim doli', 'kujtime dolën') + ' në sipërfaqe' : `Nuk gjeta asgjë për “${words}”`;
+    ({ findings: hits, words: marks } = data);
+    const title = hits.length ? count(hits.length, 'kujtim doli', 'kujtime dolën') + ' në sipërfaqe' : `Nuk gjeta asgjë për “${words}”`;
     found.hidden = false;
     found.scrollTop = 0;
     findings.innerHTML = `<h2>${esc(title)}</h2>` + (hits.length ? hits.map(x => `<button class="hit liq" data-id="${x.id}" style="--c:${appColor(x.app)};--size:52px"><span class="orb"></span><span>
-      <small>${esc(appName(x.app))}, ${dayName(x.at.slice(0, 10)).toLowerCase()} në ${clock(x.at)}${x.captures > 1 ? `, ${x.captures} kapje` : ''}</small><b>${mark(x.title, words)}</b><span class="text">${esc(x.text).replaceAll('\x01', '<mark>').replaceAll('\x02', '</mark>')}</span></span></button>`).join('') : '<p>Provo një fjalë tjetër ose më të shkurtër.</p>');
+      <small>${esc(appName(x.app))}, ${dayName(x.at.slice(0, 10)).toLowerCase()} në ${clock(x.at)}${x.captures > 1 ? `, ${x.captures} kapje` : ''}${x.byMeaning ? ', kuptim i afërt' : ''}</small><b>${mark(x.title, marks)}</b><span class="text">${esc(x.text).replaceAll('\x01', '<mark>').replaceAll('\x02', '</mark>')}</span></span></button>`).join('') : `<p>Provo një fjalë tjetër ose më të shkurtër.${data.meaning ? '' : ' Te Cilësimet mund të ndezësh edhe kërkimin sipas kuptimit.'}</p>`);
     if (!hits.length) refuse();
     if (view.calm) return;
     all('.hit', findings).forEach((el, i) => el.animate([
@@ -360,13 +361,13 @@ $('searchForm').onsubmit = event => {
 };
 query.addEventListener('input', () => { if (!query.value) closeSearch(); });
 found.onclick = event => {
-  const hit = event.target.closest('.hit');
-  if (hit) attempt(() => openMemory(+hit.dataset.id, hit, query.value), hit);
+  const hit = event.target.closest('.hit'), chosen = hits.find(x => x.id === +hit?.dataset.id);
+  if (chosen) attempt(() => openMemory(chosen.id, hit, marks, chosen.byMeaning ? chosen.text : ''), hit);
   else if (event.target === found || event.target === findings) closeSearch();
 };
 addEventListener('keydown', event => {
   if (found.hidden || !['ArrowDown', 'ArrowUp'].includes(event.key) || $('sheet').className === 'on') return;
-  const hits = all('.hit', findings), i = hits.indexOf(document.activeElement);
+  const shown = all('.hit', findings), i = shown.indexOf(document.activeElement);
   event.preventDefault();
-  (hits[clamp(i + (event.key === 'ArrowDown' ? 1 : -1), 0, hits.length - 1)] ?? query).focus();
+  (shown[clamp(i + (event.key === 'ArrowDown' ? 1 : -1), 0, shown.length - 1)] ?? query).focus();
 });

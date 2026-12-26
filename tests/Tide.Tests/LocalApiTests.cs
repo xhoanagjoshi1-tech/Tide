@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 
 public sealed class RunningApi : IDisposable
 {
@@ -70,6 +71,7 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
     [InlineData("/find?q=x")]
     [InlineData("/time?from=2026-12-14&to=2026-12-14")]
     [InlineData("/wiki/topics")]
+    [InlineData("/meaning")]
     public async Task Archive_requires_the_token(string path)
     {
         using var anonymous = new HttpClient { BaseAddress = api.Client.BaseAddress };
@@ -100,6 +102,66 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(type, response.Content.Headers.ContentType!.MediaType);
         if (type.StartsWith("text/")) Assert.DoesNotMatch(@"(?:src|href|url|import|from)\s*[=(]?\s*[""']?https?://(?!console\.cloud\.google\.com|entra\.microsoft\.com)", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/health")]
+    [InlineData("/auth/status")]
+    public async Task A_page_that_points_its_own_name_here_gets_nothing(string path)
+    {
+        async Task<HttpStatusCode> Ask(string host)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path) { Headers = { Host = host } };
+            return (await api.Client.SendAsync(request)).StatusCode;
+        }
+        var port = api.Client.BaseAddress!.Port;
+        Assert.Equal(HttpStatusCode.Forbidden, await Ask("evil.example"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Ask($"evil.example:{port}"));
+        Assert.Equal(HttpStatusCode.OK, await Ask($"localhost:{port}"));
+    }
+
+    [Fact]
+    public async Task A_slow_request_does_not_hold_up_the_others()
+    {
+        Task<HttpResponseMessage> slow;
+        using (var db = new SqliteConnection($"Data Source={Path.Combine(Store.DataDirectory, "tide.db")};Pooling=False"))
+        {
+            db.Open();
+            using var writing = db.BeginTransaction();
+            slow = api.Client.PostAsJsonAsync("/tasks", new { action = "add", title = "Pret arkivin" });
+            for (var i = 0; i < 5; i++) (await api.Client.GetAsync("/wiki/topics").WaitAsync(TimeSpan.FromSeconds(5))).EnsureSuccessStatusCode();
+            Assert.False(slow.IsCompleted);
+        }
+        (await slow).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Search_says_which_words_to_mark()
+    {
+        using (var store = new Store()) store.Add("code", "Udhëtimi", "Rrugët e Zyxmarës dhe plazhi");
+        var data = await api.Client.GetFromJsonAsync<JsonObject>("/find?q=" + Uri.EscapeDataString("te Zyxmarën"));
+        Assert.Equal("Udhëtimi", (string)Assert.Single(data!["findings"]!.AsArray())!["title"]!);
+        Assert.Equal(["zyxmaren", "zyxmares"], data["words"]!.AsArray().Select(x => (string)x!));
+    }
+
+    // Claude and the command line are separate programs, so they ask this one. A model that cannot be opened must not stop the search.
+    [Fact]
+    public async Task Other_programs_ask_the_running_Tide_even_when_the_model_is_broken()
+    {
+        using (var store = new Store()) store.Add("code", "Vetëm te Tide që punon", "zyxdaemon");
+        using var elsewhere = new TestArchive();
+        Assert.Equal("Asnje rezultat.", Daemon.Search(elsewhere.Store, "zyxdaemon"));
+        var folder = Directory.CreateDirectory(Path.Combine(Store.DataDirectory, "model")).FullName;
+        foreach (var name in new[] { LanguageModel.Vocabulary, LanguageModel.Network }) File.WriteAllText(Path.Combine(folder, name), "jo model");
+        try
+        {
+            Assert.Contains("Vetëm te Tide që punon", Daemon.Search(elsewhere.Store, "zyxdaemon"));
+            Assert.NotEqual("", (string)(await api.Client.GetFromJsonAsync<JsonObject>("/meaning"))!["problem"]!);
+        }
+        finally { await api.Client.PostAsJsonAsync("/meaning/remove", new { }); }
+        var state = await api.Client.GetFromJsonAsync<JsonObject>("/meaning");
+        Assert.Equal((false, ""), ((bool)state!["installed"]!, (string)state["problem"]!));
     }
 
     [Fact]

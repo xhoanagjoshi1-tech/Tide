@@ -116,31 +116,22 @@ partial class Store : IDisposable
         }
     }
 
-    public string Search(string query, string since = "")
-    {
-        var match = string.Join(" OR ", query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
-        if (match == "") return "Shkruaj nje fjale.";
-        using var r = Run("SELECT s.id,s.captured_at,s.app,s.title,snippet(snapshots_search,2,'[',']','...',64) FROM snapshots_search JOIN snapshots s ON s.id=snapshots_search.rowid WHERE snapshots_search MATCH $p0 AND s.captured_at >= $p1 ORDER BY rank LIMIT 20", match, since).ExecuteReader();
-        var results = new List<string>(); while (r.Read()) results.Add($"ID {r.GetInt64(0)} | {r.GetString(1)} | {Category(r.GetString(2))} | {r.GetString(2)} | {r.GetString(3)}\n  {r.GetString(4)}");
-        return results.Count == 0 ? "Asnje rezultat." : string.Join("\n\n", results);
-    }
-
     public string Open(string query)
     {
-        using var r = Run("SELECT captured_at,app,title,body,url FROM snapshots WHERE id=$p0 OR content_hash LIKE $p1 ORDER BY id DESC LIMIT 1", long.TryParse(query, out var id) ? id : -1, query + "%").ExecuteReader();
+        using var r = Run("SELECT captured_at,app,title,body,url FROM snapshots WHERE id=$p0 OR content_hash LIKE $p1 ESCAPE '\\' ORDER BY id DESC LIMIT 1", long.TryParse(query, out var id) ? id : -1, query.Length < 8 ? "" : Literal(query) + "%").ExecuteReader();
         return r.Read() ? $"{r.GetString(0)} | {r.GetString(1)} | {r.GetString(2)}{(r.GetString(4) == "" ? "" : "\n" + r.GetString(4))}\n\n{r.GetString(3)}" : "Kapja nuk u gjet.";
     }
 
     public string Entities(string query = "")
     {
-        using var r = Run("SELECT name,kind,first_seen,last_seen,(SELECT COUNT(*) FROM snapshot_entities se WHERE se.entity_id=e.id) FROM entities e WHERE name LIKE $p0 ORDER BY last_seen DESC LIMIT 50", "%" + query + "%").ExecuteReader();
+        using var r = Run("SELECT name,kind,first_seen,last_seen,(SELECT COUNT(*) FROM snapshot_entities se WHERE se.entity_id=e.id) FROM entities e WHERE name LIKE $p0 ESCAPE '\\' ORDER BY last_seen DESC LIMIT 50", Like(query)).ExecuteReader();
         var rows = new List<string>(); while (r.Read()) rows.Add($"{r.GetString(0)} [{r.GetString(1)}] — {r.GetInt32(4)} kapje, {r.GetString(2)} deri {r.GetString(3)}");
         return rows.Count == 0 ? "Ende nuk ka entitete të indeksuara." : string.Join("\n", rows);
     }
 
     public List<EntityInfo> ListEntities(string query = "")
     {
-        using var r = Run("SELECT e.name,e.kind,e.summary,e.first_seen,e.last_seen,COUNT(se.snapshot_id) FROM entities e LEFT JOIN snapshot_entities se ON se.entity_id=e.id WHERE e.name LIKE $p0 GROUP BY e.id ORDER BY COUNT(se.snapshot_id) DESC,e.last_seen DESC LIMIT 100", "%" + query + "%").ExecuteReader();
+        using var r = Run("SELECT e.name,e.kind,e.summary,e.first_seen,e.last_seen,COUNT(se.snapshot_id) FROM entities e LEFT JOIN snapshot_entities se ON se.entity_id=e.id WHERE e.name LIKE $p0 ESCAPE '\\' GROUP BY e.id ORDER BY COUNT(se.snapshot_id) DESC,e.last_seen DESC LIMIT 100", Like(query)).ExecuteReader();
         var items = new List<EntityInfo>();
         while (r.Read()) items.Add(new EntityInfo(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetInt64(5)));
         return items;
@@ -154,7 +145,7 @@ partial class Store : IDisposable
         if (!new[] { "person", "project", "topic", "tool", "org", "document" }.Contains(kind)) return "Lloji nuk njihet.";
         var now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
         Run("INSERT INTO entities(name,kind,first_seen,last_seen,summary) VALUES($p0,$p1,$p2,$p2,$p3) ON CONFLICT(name) DO UPDATE SET kind=excluded.kind,summary=excluded.summary,last_seen=excluded.last_seen", name, kind, now, summary.Trim()).ExecuteNonQuery();
-        Run("INSERT OR IGNORE INTO snapshot_entities(snapshot_id,entity_id) SELECT s.id,e.id FROM snapshots s JOIN entities e ON e.name=$p0 COLLATE NOCASE WHERE s.title LIKE $p1 OR s.body LIKE $p1", name, "%" + name + "%").ExecuteNonQuery();
+        Run("INSERT OR IGNORE INTO snapshot_entities(snapshot_id,entity_id) SELECT s.id,e.id FROM snapshots s JOIN entities e ON e.name=$p0 COLLATE NOCASE WHERE s.title LIKE $p1 ESCAPE '\\' OR s.body LIKE $p1 ESCAPE '\\'", name, Like(name)).ExecuteNonQuery();
         return $"Entiteti «{name}» u ruajt.";
     }
 
@@ -222,7 +213,13 @@ partial class Store : IDisposable
 
     public void Wipe()
     {
-        Run("DELETE FROM tasks; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshots; VACUUM; PRAGMA wal_checkpoint(TRUNCATE);").ExecuteNonQuery();
+        using (var tx = db.BeginTransaction())
+        {
+            Run("DELETE FROM tasks; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshot_passages; DELETE FROM passages;").ExecuteNonQuery();
+            Run(DeleteFast + "DELETE FROM snapshots; INSERT INTO snapshots_search(snapshots_search) VALUES('delete-all');" + KeepSecure).ExecuteNonQuery();
+            tx.Commit();
+        }
+        Run("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);").ExecuteNonQuery();
     }
     static string Category(string app) => app.ToLower() switch { "chrome" or "msedge" or "firefox" => "Web", "slack" or "teams" or "ms-teams" or "outlook" => "Komunikim", "code" or "idea64" or "devenv" => "Programim", "winword" or "excel" => "Dokumente", _ => "Tjeter" };
 }

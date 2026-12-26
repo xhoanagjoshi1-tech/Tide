@@ -82,6 +82,13 @@
         <small>Fshihen kapjet dhe koha e gjurmuar. Nuk mund të kthehen.</small>
       </div>
       <div class="cloud">
+        <h2>Kërkimi sipas kuptimit</h2>
+        <p>Gjen kujtimin edhe kur nuk të kujtohen fjalët e sakta, në shqip dhe në gjuhë të tjera. Për këtë duhet një model i vogël, që shkarkohet një herë nga Hugging Face. Pastaj ai lexon vetëm në këtë kompjuter dhe teksti yt nuk dërgohet askund.</p>
+        <button class="tank liq" id="getModel"><span></span></button>
+        <small id="modelState" aria-live="polite"></small>
+        <button class="pill liq" id="dropModel" hidden></button>
+      </div>
+      <div class="cloud">
         <h2>Llogaria</h2>
         <p id="sessionInfo"></p>
         <details id="connect" hidden>

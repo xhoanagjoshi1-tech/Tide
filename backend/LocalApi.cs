@@ -33,19 +33,24 @@ static class LocalApi
         File.WriteAllText(TokenPath, token, new UTF8Encoding(false));
         File.WriteAllText(PortPath, port.ToString(), new UTF8Encoding(false));
         Console.WriteLine($"Tide API dhe paneli lokal: http://127.0.0.1:{port}/");
-        using var store = new Store();
+        using var running = Daemon.Hold();
+        _ = Task.Factory.StartNew(() => Meaning.ReadArchive(shutdown.Token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         if (openPanel) DesktopPanel.Open();
+        var requests = new List<Task>();
         while (!shutdown.IsCancellationRequested)
         {
             HttpListenerContext context;
             try { context = await listener.GetContextAsync().WaitAsync(shutdown.Token); }
             catch (OperationCanceledException) { break; }
-            await Handle(context, token, store, shutdown, auth);
+            // A slow request, such as a large deletion, must not hold up the others.
+            requests.RemoveAll(x => x.IsCompleted);
+            requests.Add(Task.Run(() => Handle(context, token, port, shutdown, auth)));
         }
+        await Task.WhenAny(Task.WhenAll(requests), Task.Delay(TimeSpan.FromSeconds(10)));
         listener.Close();
     }
 
-    static async Task Handle(HttpListenerContext context, string token, Store store, CancellationTokenSource shutdown, DashboardAuth auth)
+    static async Task Handle(HttpListenerContext context, string token, int port, CancellationTokenSource shutdown, DashboardAuth auth)
     {
         try
         {
@@ -54,6 +59,9 @@ static class LocalApi
             res.Headers["Referrer-Policy"] = "no-referrer";
             res.Headers["X-Content-Type-Options"] = "nosniff";
             res.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'";
+            // A web page can point its own name at this computer. Its requests then still carry that name.
+            if (req.UserHostName != $"127.0.0.1:{port}" && req.UserHostName != $"localhost:{port}")
+            { res.StatusCode = 403; await Write(res, new { error = "unknown_host" }); return; }
             var q = req.QueryString; var path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
             var asset = path is "" or "/auth/return/google" or "/auth/return/microsoft" ? "index.html" : path[1..];
             // Dashboard files are the only public paths with an extension.
@@ -83,6 +91,7 @@ static class LocalApi
             }
             if (!auth.Valid(key) && !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(token)))
             { res.StatusCode = 401; await Write(res, new { error = "unauthorized" }); return; }
+            using var store = new Store();
             if (path == "/setup/apps" && req.HttpMethod == "GET")
             {
 #if !WINDOWS
@@ -210,6 +219,12 @@ static class LocalApi
                 { res.StatusCode=400; await Write(res,new { error="Zgjidh një periudhë të vlefshme." }); return; }
                 await Write(res,new { captures = path == "/archive/count" ? store.CountPeriod(first,last) : store.DeletePeriod(first,last) }); return;
             }
+            if (path is "/meaning" or "/meaning/install" or "/meaning/remove" && req.HttpMethod == (path == "/meaning" ? "GET" : "POST"))
+            {
+                if (path == "/meaning/install") Meaning.Install();
+                if (path == "/meaning/remove") Meaning.Remove(store);
+                await Write(res,Meaning.State(store)); return;
+            }
             if (path == "/wiki/entity" && req.HttpMethod == "POST")
             {
                 using var body = await JsonDocument.ParseAsync(req.InputStream);
@@ -225,8 +240,8 @@ static class LocalApi
             object? result = path switch
             {
                 "/health" => new { status="ok", service="tide" },
-                "/search" => new { query=q["q"] ?? "", results=store.Search(q["q"] ?? "", q["since"] ?? "") },
-                "/find" => new { findings=store.Find(q["q"] ?? "") },
+                "/search" => new { query=q["q"] ?? "", results=store.Search(q["q"] ?? "", q["since"] ?? "", Meaning.Of(q["q"] ?? "")) },
+                "/find" => new { findings=store.Find(q["q"] ?? "", Meaning.Of(q["q"] ?? "")), words=store.Forms(q["q"] ?? ""), meaning=Meaning.Installed },
                 "/archive/older" => new { captures=store.CountOlder(int.TryParse(q["days"], out var days) ? days : 0) },
                 "/wiki/topics" => new { topics=store.Topics() },
                 "/snapshots" => new { snapshots=(q["ids"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(store.Open).ToArray() },

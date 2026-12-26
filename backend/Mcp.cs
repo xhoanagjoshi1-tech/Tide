@@ -29,7 +29,7 @@ static class Mcp
                 "initialize" => new { protocolVersion = Text((msg["params"] as JsonObject)?["protocolVersion"]) ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = "0.2.2" } },
                 "ping" => new { },
                 "tools/list" => new { tools = new object[] {
-                    Tool("search_memory", "Kërkon në kapjet e arkivit Tide.", new { query = new { type="string", description="Fjalët për kërkim" }, since = new { type="string", description="Data fillestare yyyy-MM-dd" } }, new[]{"query"}),
+                    Tool("search_memory", "Kërkon në kapjet e arkivit Tide, sipas fjalëve dhe kuptimit.", new { query = new { type="string", description="Fjalë ose një pyetje e shkurtër" }, since = new { type="string", description="Data fillestare yyyy-MM-dd" } }, new[]{"query"}),
                     Tool("open_snapshot", "Hap tekstin e plotë të një kapjeje me ID ose prefiks hash.", new { id = new { type="string" } }, new[]{"id"}),
                     Tool("list_entities", "Liston njerëzit, projektet dhe temat e nxjerra nga kapjet.", new { query = new { type="string" } }, Array.Empty<string>()),
                     Tool("get_entity", "Shfaq kapjet e lidhura me një entitet.", new { name = new { type="string" } }, new[]{"name"}),
@@ -64,7 +64,7 @@ static class Mcp
         {
             return Text(call?["name"]) switch
             {
-                "search_memory" => Reply(store.Search(Arg("query"), Arg("since"))),
+                "search_memory" => Reply(Daemon.Search(store, Arg("query"), Arg("since"))),
                 "open_snapshot" => Reply(store.Open(Arg("id"))),
                 "list_entities" => Reply(store.Entities(Arg("query"))),
                 "get_entity" => Reply(store.Entity(Arg("name"))),

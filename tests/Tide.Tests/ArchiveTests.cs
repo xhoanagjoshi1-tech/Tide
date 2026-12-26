@@ -55,7 +55,7 @@ public class ArchiveTests
                 Assert.Equal(version == 2 ? 3 : 2, archive.Count("snapshots"));
                 Assert.Contains("Plani", archive.Store.Search("teksti"));
                 Assert.Equal(version == 2, archive.Store.Search("mesazh").Contains("Biseda"));
-                Assert.Contains(Redactor.Card, archive.Store.Search("karta"));
+                Assert.Contains(Redactor.Card, archive.Store.Search("pagesa"));
                 Assert.DoesNotContain("4111111111111111", archive.Bytes());
                 Assert.Equal(0, archive.Count("sqlite_master WHERE name IN ('memory','archive_search')"));
             }
@@ -104,6 +104,37 @@ public class ArchiveTests
         Assert.Equal(1, archive.Store.ApplyRetention(30));
         Assert.Contains("Ende në përdorim", archive.Store.Search("zyxused"));
         Assert.DoesNotContain("zyxold", archive.Bytes());
+    }
+
+    [Fact]
+    public void Many_captures_leave_as_little_behind_as_one()
+    {
+        using var archive = new TestArchive();
+        archive.AddCaptures(Enumerable.Range(0, 700).Select(i => (Monday.AddMinutes(i), "code", "E hëna", $"zyxmany{i} zyxshared")));
+        archive.AddCapture(Monday.AddDays(3), "code", "E enjte", "zyxthursday zyxshared");
+        Assert.Equal(700, archive.Store.DeletePeriod(Monday, Monday));
+        Assert.DoesNotContain("zyxmany", archive.Bytes());
+        Assert.Contains("E enjte", archive.Store.Search("zyxshared"));
+
+        archive.AddCapture(Monday, "code", "E hëna", "zyxalone");
+        Assert.Equal(1, archive.Store.DeletePeriod(Monday, Monday));
+        Assert.DoesNotContain("zyxalone", archive.Bytes());
+    }
+
+    [Fact]
+    public void Special_characters_are_text_and_not_patterns()
+    {
+        using var archive = new TestArchive();
+        archive.Store.Add("code", "shënime", "zbritje 100% sot");
+        archive.Store.Add("code", "tjetër", "zbritje 100 lekë sot");
+        archive.Store.SaveEntity("100%", "topic", "Zbritja");
+        archive.Store.SaveEntity("a_b", "topic", "Emër");
+        Assert.Equal(["100%"], archive.Store.ListEntities("%").Select(x => x.Name));
+        Assert.Equal(["a_b"], archive.Store.ListEntities("_").Select(x => x.Name));
+        Assert.Contains("100% sot", archive.Store.Entity("100%"));
+        Assert.DoesNotContain("100 lekë", archive.Store.Entity("100%"));
+        Assert.Equal("Kapja nuk u gjet.", archive.Store.Open("%"));
+        for (var digit = 3; digit < 10; digit++) Assert.Equal("Kapja nuk u gjet.", archive.Store.Open(digit.ToString()));
     }
 
     [Fact]

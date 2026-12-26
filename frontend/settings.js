@@ -2,7 +2,7 @@
 import { $, all, esc, today, shift, count } from './util.js';
 import { request } from './api.js';
 import { learnNames } from './apps.js';
-import { middle, splash, burst, plop, refuse, saved, toast, attempt, soundOn, setSound, setMotion } from './touch.js';
+import { middle, splash, burst, plop, nod, refuse, saved, toast, attempt, soundOn, setSound, setMotion } from './touch.js';
 import { ripple, view } from './sea.js';
 import { segments } from './sheet.js';
 
@@ -170,6 +170,38 @@ function hold() {
 wipe.onpointerdown = event => { if (!event.button) hold(); };
 for (const name of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) wipe.addEventListener(name, release);
 wipe.onkeydown = event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); hold(); } };
+
+// ---------- Search by meaning ----------
+const getModel = $('getModel'), dropModel = $('dropModel'), megabytes = bytes => Math.round(bytes / 1e6);
+let looking = 0, wasLoading = false;
+function showModel({ installed, downloading, received, size, unread, problem }) {
+  const share = Math.floor(received / size * 100);
+  getModel.hidden = installed;
+  getModel.disabled = downloading;
+  getModel.style.setProperty('--full', downloading ? share : 0);
+  getModel.firstElementChild.textContent = downloading ? `Po shkarkohet, ${share}% nga ${megabytes(size)} MB` : `Shkarko modelin, ${megabytes(size)} MB`;
+  $('modelState').textContent = problem || (!installed ? '' : unread ? `Modeli po lexon arkivin. ${unread === 1 ? 'Mbetet 1 kapje' : `Mbeten ${count(unread, '', 'kapje')}`}, që tani gjenden vetëm me fjalë.` : 'Modeli i ka lexuar të gjitha kapjet.');
+  dropModel.hidden = !installed && !downloading;
+  dropModel.textContent = downloading ? 'Ndalo shkarkimin' : 'Hiqe modelin';
+  if (wasLoading && installed) {
+    const [x, y] = middle(dropModel);
+    nod();
+    splash(x, y, 18, '#5fe0d0', 1.6);
+    ripple(x, y, 2);
+    toast('Kërkimi sipas kuptimit është gati');
+  }
+  wasLoading = downloading;
+  clearTimeout(looking);
+  if (downloading || (installed && unread && !problem)) looking = setTimeout(() => loadModel().catch(() => {}), downloading ? 700 : 5000);
+}
+export const loadModel = async () => showModel(await request('/meaning'));
+getModel.onclick = () => attempt(async () => showModel(await request('/meaning/install', {})), getModel);
+dropModel.onclick = () => attempt(async () => {
+  const stopping = wasLoading;
+  wasLoading = false;
+  showModel(await request('/meaning/remove', {}));
+  toast(stopping ? 'Shkarkimi u ndal' : 'Modeli u hoq. Kërkimi me fjalë vazhdon.');
+}, dropModel);
 
 // ---------- Feel ----------
 toggle($('sound'), soundOn());

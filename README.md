@@ -10,6 +10,7 @@ Tide is a local-first activity archive for Windows and macOS. It captures visibl
   the icon are served by Tide, so the dashboard works without an internet connection.
 - `prototip/` is a standalone preview of the design with sample data.
 - `backend/` contains the .NET 8 API, authentication, SQLite store, platform capture helpers and Windows packaging.
+  `backend/Search/` holds the search: words, passages, the language model and how the results are ordered.
 
 The build embeds the frontend in the executable. Rebuild after changing either folder.
 There is no separate web server or Node.js dependency.
@@ -21,8 +22,8 @@ The dashboard is one vertical world. Today is the surface of the sea, older memo
 - **Surface**: the height of the wave is how much you worked in each hour of the day. Click it to see the time in each program. Tasks are paper boats; click one to finish it.
 - **Memories**: one bubble for each page, document or conversation of a day, bigger when it was captured more often. Open one to read and copy its text, move through its versions during the day, or delete it. A deleted memory can be brought back for five seconds and is then erased from the disk.
 - **Topics**: names you describe yourself. Choosing one leaves only the memories that mention it.
-- **Search**: press Ctrl+K or ⌘K. Accents do not matter.
-- **Settings**: programs, how often Tide reads, excluded sites, how long captures are kept, deleting a period, the account, sounds and animations.
+- **Search**: press Ctrl+K or ⌘K. Accents do not matter, and a word also finds its other forms: `Himarës` finds `Himarë`. With the model from the settings, Tide also finds memories that say the same thing in other words.
+- **Settings**: programs, how often Tide reads, excluded sites, how long captures are kept, deleting a period, search by meaning, the account, sounds and animations.
 
 Entities found automatically, weekly summaries and reports for any range of dates are available through the command line and MCP.
 
@@ -74,6 +75,16 @@ The archive stays in `%LOCALAPPDATA%\Tide\tide.db`. To remove the app while keep
 - Addresses are stored without fragments and without query values, except harmless ones such as a search term.
 - Captures are kept until you delete them, or for the period chosen under **Privatësia**. Tide says how many captures a shorter period erases before it is saved. You can also delete any range of days there, or a single memory. Tide never captures its own dashboard. Deleted text is overwritten in the database file.
 - An archive from an earlier version is upgraded on first start. Secrets found in old captures are masked then too.
+
+## Search by meaning
+
+Search by words always works. To also search by meaning, open **Cilësimet**, **Kërkimi sipas kuptimit** and download the model (124 MB, once). Tide fetches [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache 2.0) from Hugging Face, always the same version, and keeps it only if its checksum is right. The request carries nothing about you or your archive.
+
+The model then runs on this computer with ONNX Runtime. Captured text and questions never leave it. Tide reads the archive in the background, newest captures first, and works a quarter of the time so the computer stays free. It uses about 180 MB of memory while it reads or answers and frees most of it a minute or two later. New captures are found by words at once and by meaning within about five minutes.
+
+What the model has read is kept in `tide.db` as numbers, once for each different passage, and is deleted together with the text. **Hiqe modelin** removes the model and these numbers.
+
+On Windows the model needs the [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe), which most computers already have. On macOS it needs an Apple silicon processor.
 
 ## Local summaries
 

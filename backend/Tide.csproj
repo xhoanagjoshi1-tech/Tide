@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
+    <!-- From version 1.29 its Mac library sends usage data to Microsoft on its own. Check docs/Privacy.md of ONNX Runtime before updating. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
     <InternalsVisibleTo Include="Tide.Tests" />
     <EmbeddedResource Include="../frontend/*.*" LogicalName="Tide.UI.%(Filename)%(Extension)" />
   </ItemGroup>
@@ -21,6 +23,10 @@
   <ItemGroup Condition="'$(MacBuild)' != 'true'">
     <Compile Remove="MacCapture.cs" />
   </ItemGroup>
+  <!-- Only a C++ program that links to ONNX Runtime needs these. -->
+  <Target Name="LeaveOutLinkLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup><ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.lib'" /></ItemGroup>
+  </Target>
   <Target Name="BuildMacCapture" BeforeTargets="PrepareForBuild" Condition="'$(MacBuild)' == 'true'"
           Inputs="MacCapture.swift" Outputs="obj/$(Configuration)/$(TargetFramework)/tide-ax">
     <MakeDir Directories="obj/$(Configuration)/$(TargetFramework)/" />

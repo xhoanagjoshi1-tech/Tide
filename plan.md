@@ -5,7 +5,7 @@ Tide arkivon tekstin që përdoruesi sheh në aplikacionet e zgjedhura dhe e bë
 ## Rrjedha
 
 1. `tide capture` lexon dritaren aktive përmes Windows UI Automation ose macOS Accessibility, sipas intervalit të zgjedhur.
-2. Kapjet identike (app, titull dhe tekst) ruhen vetëm një herë. Kapjet e reja indeksohen në SQLite FTS5.
+2. Kapjet identike (app, titull dhe tekst) ruhen vetëm një herë. Kapjet e reja indeksohen në SQLite FTS5. Nëse përdoruesi e ka shkarkuar modelin, teksti ndahet në pasazhe dhe modeli i lexon ato në sfond, që të gjenden edhe sipas kuptimit.
 3. Teksti i titujve dhe përmbajtjes përdoret për të lidhur kapjet me entitete të indeksuara.
 4. Aktiviteti grumbullohet sipas aplikacionit në intervale të shkurtra kur kapja vazhdon.
 5. CLI dhe MCP ofrojnë kërkim, hapje të kapjes, kërkim entitetesh, përmbledhje periudhash dhe raporte kohe.
@@ -28,7 +28,7 @@ Tide nuk kap aplikacione që mungojnë nga kjo listë. Fushat që UI Automation 
 ```text
 tide daemon
 tide capture
-tide search <fjalë kyçe>
+tide search <fjalë ose pyetje>
 tide open <id ose prefiks hash>
 tide entities [filter]
 tide entity <emër>
@@ -39,11 +39,13 @@ tide mcp
 tide wipe
 ```
 
-`search` jep fragmente të shkurtra. `open` hap trupin e plotë të kapjes sipas ID numerik ose prefiksit SHA-256. Përmbledhjet ditore/javore përmbledhin kapjet dhe shpërndarjen e aplikacioneve. Raportet e kohës janë vlerësime nga polling-u pesësekondësh, jo matje të saktë të pranisë.
+`search` jep fragmente të shkurtra, një për çdo kujtim. Kur `tide daemon` punon dhe modeli është shkarkuar, `search` dhe mjeti `search_memory` kërkojnë edhe sipas kuptimit. `open` hap trupin e plotë të kapjes sipas ID numerik ose prefiksit SHA-256. Përmbledhjet ditore/javore përmbledhin kapjet dhe shpërndarjen e aplikacioneve. Raportet e kohës janë vlerësime nga polling-u pesësekondësh, jo matje të saktë të pranisë.
 
 ## Mjetet MCP
 
-`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
+`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
+
+API-ja përgjigjet vetëm kur kërkesa vjen me adresën `127.0.0.1` ose `localhost` dhe portën e saj. Kërkesat trajtohen njëkohësisht, ndaj një fshirje e madhe nuk i ndal të tjerat.
 
 Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Për lidhjen me Google ose Microsoft ndiq [udhëzimet e hyrjes](README.md#dashboard-access). Pas hyrjes paneli tregon ditën e sotme, detyrat, kujtimet e çdo dite, temat që përshkruan vetë, kohën në programe, kërkimin dhe cilësimet ([si është ndërtuar](README.md#the-dashboard)). Një kujtim bashkon të gjitha kapjet e së njëjtës dritare gjatë një dite.
 
@@ -62,6 +64,7 @@ Për instalim nga release-i, shpaketo ZIP-in dhe hape `Setup.cmd`. Ai instalon a
 ## Gjendja dhe kufijtë
 
 - Arkivi, kërkimi, lidhjet bazë të entiteteve dhe raportet e aktivitetit ruhen lokalisht.
+- Kërkimi me fjalë njeh format e zakonshme të emrave në shqip, jo çdo folje ose trajtë të parregullt. Kërkimi sipas kuptimit kërkon [modelin që shkarkohet te Cilësimet](README.md#search-by-meaning).
 - Pa një model lokal të konfiguruar, përmbledhjet janë përmbledhje të strukturuara të kapjeve, jo përmbledhje semantike.
 - Përmbledhjet semantike mund të aktivizohen me Ollama lokal duke vendosur `TIDE_OLLAMA_MODEL` (p.sh. modelin që përdoruesi ka instaluar). Mund të caktohet edhe `TIDE_OLLAMA_URL`; Tide pranon vetëm adresa loopback për këtë lidhje. Nëse modeli nuk përgjigjet, Tide kthehet te përmbledhja faktike e strukturuar.
 - Zbulimi i entiteteve është heuristik nga teksti i kapur. Kërkon verifikim dhe korrigjim manual për emra të paqartë.

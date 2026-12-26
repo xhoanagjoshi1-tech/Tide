@@ -9,7 +9,6 @@ record MemoryDay(string Day, long Seconds, List<Memory> Memories);
 record Moment(long Id, string At);
 record Neighbour(long Id, string App, string Title, string At);
 record OpenMemory(long Id, string App, string Title, string At, string Url, string Body, List<Moment> Moments, Neighbour? Previous, Neighbour? Next);
-record Finding(long Id, string App, string Title, string At, string Text, int Captures);
 record AppTime(string App, long Seconds);
 record DayTime(string Day, long Seconds);
 
@@ -108,30 +107,6 @@ partial class Store
 
     public long CountOlder(int days) => days <= 0 ? 0 :
         (long)Run("SELECT COUNT(*) FROM snapshots WHERE last_seen_at < $p0", Day(DateTime.Today.AddDays(-days))).ExecuteScalar()!;
-
-    // The best memories for the words. A window that is open every day brings at most three days, so that it does not hide the rest.
-    // The words found are marked with the characters 1 and 2, which cannot be mistaken for captured text.
-    public List<Finding> Find(string query)
-    {
-        var words = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0) return new List<Finding>();
-        var match = string.Join(" OR ", words.Select(x => Phrase(x) + "*"));
-        var found = new List<Finding>();
-        // With MIN, SQLite takes the other columns from the best row of each group.
-        using (var r = Run("""
-            SELECT s.id,s.app,s.title,s.captured_at,COUNT(*),MIN(f.rank) AS best
-            FROM snapshots_search f JOIN snapshots s ON s.id=f.rowid
-            WHERE f.snapshots_search MATCH $p0 GROUP BY s.app,s.title,substr(s.captured_at,1,10)
-            ORDER BY best,s.captured_at DESC
-            """, match).ExecuteReader())
-            while (r.Read()) found.Add(new Finding(r.GetInt64(0), r.GetString(1), WindowTitle.Clean(r.GetString(2)), r.GetString(3), "", r.GetInt32(4)));
-        var shown = new Dictionary<(string, string), int>();
-        return found.GroupBy(x => (x.App, Title: x.Title.ToUpperInvariant(), Day: x.At[..10]))
-            .Where(x => (shown[(x.Key.App, x.Key.Title)] = shown.GetValueOrDefault((x.Key.App, x.Key.Title)) + 1) <= 3).Take(24)
-            .Select(x => x.First() with { Captures = x.Sum(y => y.Captures), Text = Snippet(x.First().Id, match) }).ToList();
-    }
-
-    string Snippet(long id, string match) => Regex.Replace((string)Run("SELECT snippet(snapshots_search,2,char(1),char(2),'…',30) FROM snapshots_search WHERE snapshots_search MATCH $p0 AND rowid=$p1", match, id).ExecuteScalar()!, @"\s+", " ");
 
     public (List<AppTime> Apps, List<DayTime> Days) Time(DateTime first, DateTime last)
     {

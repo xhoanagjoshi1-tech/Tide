@@ -9,16 +9,24 @@ export const esc = text => String(text).replace(/[&<>"']/g, c => ENTITIES[c]);
 // Lowercase without accents. Every character stays in its place, so positions match the original text.
 const fold = text => text.split('').map(c => c < '\x80' ? c.toLowerCase() : c.normalize('NFD')[0].toLowerCase()[0]).join('');
 
-// Escaped HTML with the searched words marked, the same way the archive finds them: by the start of a word.
-export function mark(text, words) {
-  const wanted = fold(words).split(/\s+/).map(w => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
-  if (!wanted.length) return esc(text);
+// Escaped HTML with the searched words marked, the same way the archive finds them: short words whole, others by their start.
+export function mark(text, words = []) {
+  if (!words.length) return esc(text);
+  const wanted = words.map(w => w.split(' ').join('[^\\p{L}\\p{N}]+') + (w.length < 3 ? '(?![\\p{L}\\p{N}])' : '[\\p{L}\\p{N}]*'));
   let html = '', from = 0;
-  for (const match of fold(text).matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(?:${wanted.join('|')})[\\p{L}\\p{N}]*`, 'gu'))) {
+  for (const match of fold(text).matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(?:${wanted.join('|')})`, 'gu'))) {
     html += esc(text.slice(from, match.index)) + `<mark>${esc(text.slice(match.index, match.index + match[0].length))}</mark>`;
     from = match.index + match[0].length;
   }
   return html + esc(text.slice(from));
+}
+
+// The same for one passage, whose lines may be broken differently in the text.
+export function markPassage(text, passage) {
+  const found = text.match(new RegExp(passage.split(' ').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')));
+  if (!passage || !found) return esc(text);
+  const end = found.index + found[0].length;
+  return esc(text.slice(0, found.index)) + `<mark>${esc(found[0])}</mark>` + esc(text.slice(end));
 }
 
 // Days are yyyy-MM-dd and moments yyyy-MM-dd HH:mm:ss, both in the time of this computer, as in the archive.

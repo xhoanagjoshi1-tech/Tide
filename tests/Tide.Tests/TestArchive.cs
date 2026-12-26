@@ -25,12 +25,29 @@ sealed class TestArchive : IDisposable
     {
         var db = new SqliteConnection($"Data Source={Path.Combine(directory, "tide.db")};Pooling=False");
         db.Open();
+        // As in Store: without it, a page that is split keeps a copy of the text it moved.
+        using var secure = db.CreateCommand();
+        secure.CommandText = "PRAGMA secure_delete=ON";
+        secure.ExecuteNonQuery();
         return db;
     }
 
     public void AddCapture(DateTime at, string app, string title, string body, DateTime? lastSeen = null)
     {
         using var db = Open();
+        Insert(db, at, app, title, body, lastSeen);
+    }
+
+    public void AddCaptures(IEnumerable<(DateTime At, string App, string Title, string Body)> captures)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        foreach (var x in captures) Insert(db, x.At, x.App, x.Title, x.Body, null);
+        tx.Commit();
+    }
+
+    static void Insert(SqliteConnection db, DateTime at, string app, string title, string body, DateTime? lastSeen)
+    {
         using var insert = db.CreateCommand();
         insert.CommandText = "INSERT INTO snapshots(captured_at,last_seen_at,app,title,body,content_hash) VALUES($at,$seen,$app,$title,$body,$hash)";
         insert.Parameters.AddWithValue("$at", at.ToString("yyyy-MM-dd HH:mm:ss"));
@@ -50,11 +67,13 @@ sealed class TestArchive : IDisposable
         return (long)select.ExecuteScalar()!;
     }
 
-    public void Checkpoint()
+    public void Checkpoint() => Execute("PRAGMA wal_checkpoint(TRUNCATE)");
+
+    public void Execute(string sql)
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+        command.CommandText = sql;
         command.ExecuteNonQuery();
     }
 
@@ -62,7 +81,7 @@ sealed class TestArchive : IDisposable
     public string Bytes()
     {
         var text = new System.Text.StringBuilder();
-        foreach (var file in Directory.GetFiles(directory))
+        foreach (var file in Directory.GetFiles(directory, "tide.db*"))
         {
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (file.EndsWith("-shm")) continue;
