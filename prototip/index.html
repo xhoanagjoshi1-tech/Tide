@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2230%22 viewBox=%220 0 40 40%22 aria-hidden=%22true%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%2213%22 fill=%22%23fa591b%22/%3E%3Cpath d=%22M6 19Q12 10 20 17T34 14M6 27Q12 18 20 25T34 22%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223.3%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Young Serif";src:url(young-serif.woff2) format("woff2")}
+:root{color-scheme:dark;--foam:#eefaf7;--mist:#b9dcdc;--glass:#062733d9;--out:cubic-bezier(.16,1,.3,1);--spring:cubic-bezier(.2,.9,.25,1.25);--skyink:#fff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{background:#0a5264}
+body{margin:0;color:var(--foam);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.08;letter-spacing:-.015em;margin:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid #ffb37a;outline-offset:4px;border-radius:14px}
+#sea,#sprites{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#sprites{overflow:hidden;z-index:1}
+
+/* Dielli, ose hëna natën */
+#sun{position:absolute;left:0;top:0;width:190px;height:190px;margin:-95px 0 0 -95px}
+#sun *{position:absolute}#sun .bob,#sun .sink,#sun .look,#sun .mask{inset:0}
+#sun .mask{mask:linear-gradient(#000 58%,#0004 70%,#0000 80%);mask-size:100% 200%;transition:mask-position .5s}
+.free #sun .mask{mask:none}
+.halo{inset:0;border-radius:50%;background:radial-gradient(closest-side,#ff9a4d70,#ff7a3000);animation:breathe 5.6s ease-in-out infinite}
+.ball{inset:19%;border-radius:50%;transition:opacity 1s;background:radial-gradient(closest-side,#ff3d00,#ff6a1c 50%,#ffa14d 80%,#ffc07dbf 93%,#ffd09a00)}
+.ball.moon{opacity:0;background:radial-gradient(closest-side at 46% 44%,#fffdf2,#fdf0cd 55%,#e9d3a0 82%,#e9d3a0b0 92%,#e9d3a000)}
+.night .ball{opacity:0}.night .ball.moon{opacity:1}.night .halo{background:radial-gradient(closest-side,#fff0c84d,#fff0c800)}
+.under .ball{opacity:1!important}.under .ball.moon{opacity:0!important}
+.bob{animation:bob 5.6s ease-in-out infinite}.sink{transition:transform 1.2s var(--spring)}.look{transition:transform .25s ease-out}
+.eye{width:6.6%;height:8%;top:41%;left:40%;border-radius:50%;background:#1d0d07;transition:transform .16s}.eye+.eye{left:54.4%}
+.blink .eye,.paused .eye{transform:scaleY(.1)}.paused .sink{transform:translateY(16%)}
+.gulp .sink{animation:gulp .8s var(--out)}
+@keyframes bob{0%,100%{transform:rotate(-3deg)}50%{transform:translateY(-3%) rotate(3deg)}}
+@keyframes breathe{50%{transform:scale(1.1);opacity:.75}}
+@keyframes gulp{35%{transform:translateY(6%) scale(1.1,.88)}65%{transform:translateY(-8%) scale(.95,1.08)}}
+.drop{position:absolute;left:0;top:0;width:13px;height:13px;margin:-6px;border-radius:50% 0 50% 50%;background:#ffd9b0}
+
+/* Detyrat janë varka letre */
+.boat{position:absolute;left:0;top:0;pointer-events:auto;width:0;height:0;transition:opacity .4s}
+.boat svg{position:absolute;left:-34px;top:-38px;width:68px;overflow:visible;transition:transform .4s var(--spring)}
+.boat b{position:absolute;bottom:calc(30px + var(--pole));left:-16px;white-space:nowrap;font-weight:600;font-size:14px;background:#fff;color:#12303a;padding:7px 14px;border-radius:14px 14px 14px 3px;box-shadow:0 6px 20px #04182833;transition:transform .35s var(--spring)}
+.boat i{position:absolute;left:-15px;bottom:22px;width:2px;height:calc(12px + var(--pole));background:#fff}
+.boat:hover svg{transform:rotate(-7deg) translateY(-4px)}.boat:hover b{transform:translateY(-4px)}
+.boat.gone{pointer-events:none}
+
+/* Kreu */
+header{position:fixed;z-index:6;inset:0 0 auto;display:grid;grid-template-columns:1fr minmax(0,520px) 1fr;gap:16px;align-items:center;padding:16px 24px;pointer-events:none}
+header>*{pointer-events:auto}
+.brand{display:flex;gap:10px;align-items:center;font:400 22px "Young Serif",Georgia,serif;justify-self:start;color:var(--skyink);transition:color .6s}
+.under .brand{color:#fff}
+header:before{content:"";position:absolute;z-index:-1;inset:0 0 -34px;background:linear-gradient(#051c2be0 45%,#051c2b00);opacity:0;transition:opacity .4s;pointer-events:none}.under header:before{opacity:1}
+#form{position:relative;display:flex;align-items:center;gap:10px;background:var(--glass);border:1px solid #ffffff30;border-radius:99px;padding:5px 6px 5px 20px;transition:box-shadow .3s,transform .5s var(--spring)}
+#form:focus-within{box-shadow:0 0 0 5px #ffab7050;transform:scale(1.02)}
+#q{flex:1;background:none;border:0;outline:0;height:38px;font-size:16px}#q::placeholder{color:var(--mist)}
+.go{background:#ff6a2b;color:#2a0d00;font-weight:650;border-radius:99px;padding:9px 18px;transition:transform .3s var(--spring)}.go:hover{transform:scale(1.05)}
+#rec{justify-self:end;display:flex;align-items:center;gap:9px;background:var(--glass);border:1px solid #ffffff30;border-radius:99px;padding:10px 16px;font-weight:600;font-size:14px}
+#rec:before{content:"";width:9px;height:9px;border-radius:50%;background:#5ff0a8;animation:pulse 2.4s ease-in-out infinite}.paused #rec:before{background:#ffc07d;animation:none}
+@keyframes pulse{50%{transform:scale(.6);opacity:.6}}
+
+main{position:relative;z-index:2;pointer-events:none}main button,main a{pointer-events:auto}
+#sky{height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(96px,17vh,170px) 24px 0;color:var(--skyink);transition:color .6s}
+#sky h1{font-size:clamp(42px,7vw,92px)}#sky p{margin:14px 0 0;font-size:clamp(16px,1.5vw,20px);font-weight:500}
+#sky>*{opacity:0;transform:translateY(24px);transition:opacity .9s,transform 1.1s var(--out)}.ready #sky>*{opacity:1;transform:none}.ready #sky p{transition-delay:.12s}
+#dive{margin-top:auto;margin-bottom:26px;color:#fff;font-weight:600;display:grid;justify-items:center;gap:4px}
+#dive svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:nudge 2s ease-in-out infinite}@keyframes nudge{50%{transform:translateY(7px)}}
+
+/* Shtresat e kohës */
+.day{max-width:1240px;margin:0 auto;padding:clamp(40px,9vh,90px) clamp(20px,5vw,130px) clamp(30px,6vh,60px) clamp(20px,5vw,64px)}
+.day h2{font-size:clamp(34px,5vw,64px)}.day>p{margin:8px 0 34px;color:var(--mist);font-size:16px}
+.reef{position:relative}
+.mem{position:absolute;display:flex;align-items:center;gap:14px;text-align:left;width:264px;animation:float var(--d) ease-in-out infinite alternate;transition:opacity .5s}
+@keyframes float{from{transform:translateY(-5px)}to{transform:translateY(6px)}}
+.orb{flex:none;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 7%,#fff0 20%),radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--c) 30%,#0000) 30%,var(--c) 92%,#fff 100%);box-shadow:0 0 34px color-mix(in srgb,var(--c) 55%,#0000);transition:transform .5s var(--spring),box-shadow .4s}
+.mem:hover .orb,.mem:focus-visible .orb{transform:scale(1.22);box-shadow:0 0 64px var(--c)}
+.mem b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.3}.mem small{color:var(--mist);font-size:13px}
+.mem.new .orb{animation:pop 1s var(--spring)}@keyframes pop{from{transform:scale(0)}}
+footer{max-width:1240px;margin:auto;padding:30px clamp(20px,5vw,64px) 120px;color:var(--mist);display:flex;gap:18px;flex-wrap:wrap}footer button{font-weight:650;color:#ffb98a}
+
+#gauge{position:fixed;z-index:4;right:22px;top:50%;transform:translateY(-50%);display:grid;gap:4px;justify-items:end;opacity:0;pointer-events:none;transition:opacity .5s}
+.under #gauge{opacity:1;pointer-events:auto}
+#gauge button{display:flex;gap:10px;align-items:center;min-height:32px;font-size:13px;color:var(--mist)}#gauge button:after{content:"";width:16px;height:3px;border-radius:3px;background:#ffffff70;transition:width .4s var(--spring),background .3s}
+#gauge [aria-current=true]{color:#fff;font-weight:650}#gauge [aria-current=true]:after{width:34px;background:#ff8a4e}
+#clock{position:fixed;z-index:4;left:22px;bottom:18px;display:flex;align-items:center;gap:12px;background:var(--glass);border-radius:99px;padding:8px 16px;font-size:13px}
+#clock input{accent-color:#ff8a4e;width:150px}#clock output{min-width:3em;font-weight:650}#clock button{color:#ffb98a;font-weight:650}
+#tip{position:absolute;left:0;top:0;opacity:0;transition:opacity .25s;white-space:nowrap;background:#062733f2;border-radius:12px;padding:7px 13px;font-size:14px;font-weight:600}#tip:after{content:"";position:absolute;left:50%;bottom:100%;width:2px;height:24px;background:#fff}
+#tip.on{opacity:1}
+#toast{position:fixed;z-index:9;left:50%;bottom:28px;transform:translate(-50%,220px);background:#fff;color:#12303a;border-radius:99px;padding:11px 20px;display:flex;gap:14px;transition:transform .6s var(--spring);box-shadow:0 10px 30px #0006}#toast.on{transform:translate(-50%,0)}#toast button{font-weight:700;color:#b8380a}
+
+/* Gjetjet dhe kujtimi i hapur */
+#found{position:fixed;inset:0;z-index:5;overflow:auto;padding:96px 20px 60px;background:#03121fe6;animation:fade .35s}@keyframes fade{from{opacity:0}}
+#found>div{max-width:680px;margin:auto;display:grid;gap:10px}#found h2{font-size:30px;margin-bottom:8px}
+.hit{display:flex;gap:18px;align-items:center;text-align:left;width:100%;background:#0a3040f2;border-radius:24px;padding:16px 20px;transition:background .2s}.hit:hover{background:#114457}
+.hit b{display:block;font-size:17px}.hit small{color:var(--mist);font-size:13px}.hit p{margin:3px 0 0;color:#d5eae8}
+mark{background:#ff8a4e;color:#260b00;border-radius:4px;padding:0 2px}
+#memo{position:fixed;inset:0;z-index:8;background:radial-gradient(130vmax at 18% -10%,#fff 12%,color-mix(in srgb,var(--c) 38%,#fff) 55%,var(--c));color:#12262d;overflow:auto;transition:clip-path .95s cubic-bezier(.6,0,.2,1);clip-path:circle(0 at var(--x) var(--y));visibility:hidden}
+#memo.on{clip-path:circle(150vmax at var(--x) var(--y));visibility:visible}
+#memo.off{visibility:visible;transition-duration:.45s}
+#memo article{max-width:760px;margin:0 auto;padding:clamp(80px,16vh,150px) 24px 60px}#memo h2{font-size:clamp(32px,5vw,58px);margin:10px 0 16px}#memo p{font-size:19px;line-height:1.65}#memo a{color:#8a2a06;overflow-wrap:anywhere}#memo .meta{color:#3a4f55;font-size:16px;margin:0}
+body:has(#memo.on){overflow:hidden}
+.around{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:clamp(40px,9vh,90px)}
+.around button{display:flex;gap:14px;align-items:center;text-align:left;background:#ffffffb8;border-radius:22px;padding:14px 18px;transition:transform .4s var(--spring),background .2s}.around button:hover{background:#fff;transform:translateY(-4px)}
+.around small{display:block;color:#3a4f55;font-size:13px}.around b{font-weight:650}
+#close{position:fixed;right:24px;top:20px;background:#1b2f36;color:#fff;border-radius:99px;padding:11px 20px;font-weight:650}
+@media(max-width:860px){header{grid-template-columns:1fr auto;padding:12px 16px}#form{grid-column:1/-1;order:3}#sky{padding-top:150px}#gauge{display:none}.boat b{font-size:13px;padding:5px 10px}#clock input{width:96px}#dive{margin-bottom:84px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+
+#dive svg{animation:none;display:block}.ready #dive i{animation:nudge 1.6s ease-in-out 1s 3}#dive:hover i{animation:nudge 1s ease-in-out infinite}html{scrollbar-width:none}.halo,.bob{animation:none}.mem{animation-play-state:paused;will-change:transform}.seen .mem{animation-play-state:running}.under #dive{opacity:0!important;pointer-events:none}header:before{bottom:-14px}.above.moved header:before{opacity:1}
+#toast{left:auto;right:24px;bottom:22px;transform:translateY(220px);pointer-events:none}#toast.on{transform:none}#toast.on button{pointer-events:auto}
+/* Çdo gjë sillet si ujë */
+.liq{position:relative;overflow:hidden;transition:translate .6s var(--spring),background .25s,color .25s}
+.liq:after{content:"";position:absolute;left:var(--px,50%);top:var(--py,50%);width:12px;height:12px;margin:-6px;border-radius:50%;background:#ffffff9c;transform:scale(0);opacity:0;pointer-events:none}
+.wet:after{animation:wet .75s var(--out)}@keyframes wet{0%{transform:scale(0);opacity:1}100%{transform:scale(42);opacity:0}}
+#fx{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden}#fx>*{position:absolute;left:0;top:0}
+.dr{width:9px;height:9px;margin:-4px;border-radius:50%;background:#dffaf6}
+.fly{font:400 26px "Young Serif",serif;color:#ffd9b0}
+.paper{background:#fff;color:#12303a;font-weight:600;display:grid;place-items:center;white-space:nowrap;overflow:hidden}
+.pill{background:var(--glass);border:1px solid #ffffff30;border-radius:99px;padding:10px 18px;font-weight:600;font-size:14px}
+.sun1{background:#ff6a2b;color:#2a0d00;border-radius:99px;padding:13px 26px;font-weight:650}
+
+/* Hyrja */
+#gate{position:fixed;inset:0;z-index:7;display:grid;justify-items:center;align-content:start;text-align:center;padding:46vh 20px 0;transition:opacity .5s}
+#gate h1{font-size:clamp(34px,5vw,62px)}#gate p{color:var(--mist);margin:12px 0 26px;font-size:17px}
+#gate form{display:flex;gap:8px;background:var(--glass);border:1px solid #ffffff30;border-radius:99px;padding:6px}
+#code{width:min(48vw,240px);background:none;border:0;outline:0;padding:0 18px;font-size:18px;letter-spacing:.12em}#code::placeholder{letter-spacing:0;color:var(--mist)}
+#gate output{min-height:1.6em;margin-top:14px;color:#ffc9a5;font-weight:600}
+#gate.bye{opacity:0;pointer-events:none}
+main,header,#gauge,#clock,#boats{transition:opacity .8s}.locked main,.locked header,.locked #gauge,.locked #clock,.locked #boats{opacity:0!important;pointer-events:none!important;visibility:hidden}
+.locked{overflow:hidden}
+
+header{grid-template-columns:1fr minmax(0,480px) 1fr}
+.right{justify-self:end;display:flex;gap:8px}#rec{transition:translate .6s var(--spring)}
+#gear{width:44px;height:44px;padding:0;display:grid;place-items:center}#gear svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;transition:rotate .8s var(--spring)}#gear:hover svg{rotate:90deg}
+.above .brand{color:#fff}
+#gauge{opacity:1;pointer-events:auto;background:var(--glass);border-radius:22px;padding:12px 14px;gap:0}
+#gauge button{width:100%;justify-content:flex-end}
+
+/* Dita */
+#sum button{font-weight:700;border-bottom:2px solid currentColor;line-height:1.2}
+#add{margin-top:22px;display:flex;justify-content:center;color:#fff}
+#add form{display:flex;align-items:center;background:var(--glass);border:1px solid #ffffff30;border-radius:99px;overflow:hidden;pointer-events:auto}
+#add input{width:0;opacity:0;background:none;border:0;outline:0;height:44px;padding:0;transition:width .6s var(--spring),padding .4s,opacity .3s}
+#add.on input{width:min(56vw,260px);padding:0 6px 0 20px;opacity:1}
+#add button{padding:11px 20px;font-weight:650;font-size:14px;border-radius:99px}#add.on button{background:#ff6a2b;color:#2a0d00;margin:3px}
+.boat.rock svg{animation:rock .9s var(--out)}@keyframes rock{25%{transform:rotate(-16deg) translateY(-9px)}55%{transform:rotate(11deg) translateY(3px)}80%{transform:rotate(-5deg)}}
+
+/* Kujtesa */
+#filter{display:flex;gap:8px;flex-wrap:wrap;max-width:1240px;margin:0 auto;padding:34px clamp(20px,5vw,130px) 0 clamp(20px,5vw,64px)}
+#filter [aria-pressed=true]{background:#fff;color:#0a3350}
+.day{padding-top:clamp(34px,6vh,64px)}.day>p{margin-bottom:12px}
+.say{margin:0 0 30px;font-size:14px}.day>.told{max-width:56ch;font-size:19px;line-height:1.6;margin:-6px 0 40px;color:#fff}
+.told i{display:inline-block;font-style:normal;white-space:pre;animation:surface .7s var(--out) both;animation-delay:calc(var(--n)*32ms)}@keyframes surface{from{opacity:0;transform:translateY(26px)}}
+.mem{transition:opacity .6s,translate .8s var(--spring),scale .6s}.mem.sunk{opacity:.1;translate:0 46px;scale:.86;pointer-events:none}
+
+/* Cilësimet, lart në qiell */
+#up{min-height:100svh;max-width:1160px;margin:0 auto;padding:clamp(100px,15vh,140px) clamp(20px,5vw,150px) 80px clamp(20px,5vw,64px)}
+#up h1{font-size:clamp(38px,5.4vw,70px);margin-bottom:28px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;align-items:start}
+.cloud{background:#071d30cc;border:1px solid #ffffff1f;border-radius:34px;padding:26px 28px;pointer-events:auto}
+.cloud h2{font-size:25px;margin-bottom:4px}.cloud>p{margin:0 0 16px;color:var(--mist)}.cloud h3{font:650 15px/1.4 "Segoe UI",system-ui,sans-serif;letter-spacing:0;margin:22px 0 10px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;font-weight:600}
+.line small{display:block;font-weight:400;color:var(--mist);font-size:13px}
+.sw{flex:none;position:relative;width:66px;height:36px;border-radius:99px;overflow:hidden;background:linear-gradient(#22384f 60%,#0b3a47 60%);transition:background .5s}
+.sw i{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:#8fa3ad;transform:translate(8px,19px);transition:transform .75s var(--spring),background .4s}
+.sw:after{content:"";position:absolute;inset:60% -20px 0;background:#0e737c;border-radius:50% 50% 0 0/7px 7px 0 0;opacity:.88}
+.sw[aria-checked=true]{background:linear-gradient(#ffcf9e,#ff9a68 60%,#0e737c 60%)}.sw[aria-checked=true] i{transform:translate(34px,4px);background:#ff4d12}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;background:#ffffff1c;border-radius:99px;padding:7px 9px 7px 16px;font-size:14px;font-weight:600}
+.chip button{width:26px;height:26px;border-radius:50%;background:#ffffff24;line-height:1;font-size:16px}.chip button:hover{background:#ff6a2b;color:#2a0d00}
+.field{display:flex;gap:8px;margin-top:12px}.field input,.dates input{flex:1;background:#ffffff14;border:1px solid #ffffff2e;border-radius:99px;padding:10px 18px;outline:0;color-scheme:dark}
+.field input:focus,.dates input:focus{border-color:#ff9a68}
+.seg{position:relative;display:flex;background:#ffffff14;border-radius:99px;padding:4px}
+.seg i{position:absolute;top:4px;bottom:4px;left:0;border-radius:99px;background:#ff6a2b}
+.seg button{position:relative;flex:1;padding:9px 6px;font-size:14px;font-weight:600;transition:color .3s;white-space:nowrap}.seg [aria-checked=true]{color:#2a0d00}
+.dates{display:flex;gap:8px;margin-bottom:10px}
+.hold{position:relative;width:100%;overflow:hidden;border-radius:99px;padding:14px;font-weight:650;background:#ffffff1c;touch-action:none;user-select:none}
+.hold:before{content:"";position:absolute;left:-10%;right:-10%;top:-14px;bottom:0;background:#e5431a;border-radius:46% 54% 0 0/16px 12px 0 0;transform:translateY(102%);transition:transform .45s var(--out)}
+.hold.down:before{transform:none;transition:transform 1.5s linear}.hold span{position:relative}
+
+/* Kujtimi i hapur dhe koha e ditës */
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}.acts button{background:#12262d;color:#fff;border-radius:99px;padding:12px 22px;font-weight:650}.acts .soft{background:#ffffffb8;color:#12262d}
+.tubes{display:flex;gap:clamp(10px,3vw,34px);margin-top:44px;align-items:end}
+.tubes div{flex:1;text-align:center;font-weight:650;font-size:15px}.tubes small{display:block;font-weight:400;color:#3a4f55;font-size:13px}
+.tube{display:block;position:relative;height:min(40vh,300px);border-radius:99px;background:#ffffff9c;overflow:hidden;margin:0 auto 12px;max-width:92px;box-shadow:inset 0 0 0 2px #fff}
+.tube i{position:absolute;inset:0;transform:translateY(var(--y));animation:fill 1.5s var(--spring) both;animation-delay:calc(var(--n)*110ms)}@keyframes fill{from{transform:translateY(105%)}}
+.tube svg{position:absolute;left:0;top:-9px;width:200%;height:calc(100% + 9px);fill:var(--c);animation:roll 4s linear infinite}@keyframes roll{to{transform:translateX(-50%)}}
+@media(max-width:860px){header{grid-template-columns:1fr auto}#gate{padding-top:42vh}#up{padding-top:150px}#gear{width:42px;height:42px}#toast{right:16px;left:16px;bottom:150px;justify-content:center;transform:translateY(400px)}}
+.calm *,.calm *:before,.calm *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;animation-delay:0s!important}
+</style>
+</head>
+<body class="locked free under">
+<canvas id="sea" aria-hidden="true"></canvas>
+<div id="sprites"><div id="sun" aria-hidden="true"><i class="halo"></i><div class="mask"><div class="bob"><div class="sink"><i class="ball"></i><i class="ball moon"></i><div class="look"><i class="eye"></i><i class="eye"></i></div></div></div></div></div><div id="boats"></div><div id="tip"></div></div>
+<div id="gate"><h1>Kujtesa jote të pret</h1><p>Shkruaj kodin dhe jepja diellit.</p><form><input id="code" autocomplete="off" placeholder="Kodi" aria-label="Kodi i hyrjes"><button class="sun1 liq">Hyr</button></form><output id="wrong"></output></div>
+<header>
+  <div class="brand"><svg width="30" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#fa591b"/><path d="M6 19Q12 10 20 17T34 14M6 27Q12 18 20 25T34 22" fill="none" stroke="#fff" stroke-width="3.3" stroke-linecap="round"/></svg>Tide</div>
+  <form id="form"><input id="q" autocomplete="off" placeholder="Çfarë po kërkon?" aria-label="Kërko në kujtesë"><button class="go liq">Kërko</button></form>
+  <div class="right"><button id="rec" class="liq">Po regjistron</button><button id="gear" class="pill liq" aria-label="Cilësimet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/></svg></button></div>
+</header>
+<main>
+  <section id="up"><h1>Cilësimet</h1><div class="cols">
+    <div class="cloud"><h2>Çfarë mban mend</h2><p>Dielli lart: Tide e sheh. Dielli nën ujë: nuk e sheh.</p><div id="apps"></div></div>
+    <div class="cloud"><h2>Privatësia</h2><p>Fjalëkalimet dhe kartat që Tide njeh fshihen vetë.</p>
+      <h3>Faqe që nuk ruhen kurrë</h3><div class="chips" id="sites"></div><form class="field" id="site"><input placeholder="p.sh. spitali.al" aria-label="Shto një faqe" autocomplete="off"><button class="pill liq">Shto</button></form>
+      <h3>Sa kohë ruhen kujtimet</h3><div class="seg" id="keep" role="radiogroup" aria-label="Sa kohë ruhen kujtimet"><i></i></div>
+      <h3>Fshi një periudhë</h3><div class="dates"><input type="date" id="from" aria-label="Nga data"><input type="date" id="to" aria-label="Deri më"></div><button class="hold" id="wipe"><span>Mbaj shtypur për të fshirë</span></button></div>
+    <div class="cloud"><h2>Llogaria</h2><p>Arkivi ruhet vetëm në këtë kompjuter.</p>
+      <div class="line"><span>Tingujt e ujit</span><button class="sw" id="sound" role="switch" aria-checked="false" aria-label="Tingujt e ujit"><i></i></button></div>
+      <div class="line"><span>Animacionet</span><button class="sw" id="motion" role="switch" aria-checked="true" aria-label="Animacionet"><i></i></button></div>
+      <button class="pill liq" id="out" style="margin-top:14px">Dil</button></div>
+  </div></section>
+  <section id="sky"><h1 id="hello"></h1><p id="sum"></p><div id="add"><form><input id="task" maxlength="60" autocomplete="off" aria-label="Detyrë e re" placeholder="Çfarë ke për të bërë?" tabindex="-1"><button class="liq">Detyrë e re</button></form></div><button id="dive">Zhytu në kujtesë<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></i></button></section>
+  <div id="filter"></div><div id="days"></div>
+  <footer><span>Prototip me të dhëna shembull. Asgjë nuk regjistrohet.</span><button id="toTop">Ngjitu në sipërfaqe</button></footer>
+</main>
+<nav id="gauge" aria-label="Ku je"></nav>
+<div id="clock"><label for="hour">Provo orën</label><input id="hour" type="range" min="0" max="23.9" step=".1"><output id="time"></output><button id="now">Tani</button></div>
+<div id="found" hidden><div id="list"></div></div>
+<div id="memo" role="dialog" aria-modal="true" aria-label="Pamja e hapur"><button id="close" class="liq">Mbyll</button><article id="text"></article></div>
+<div id="toast" role="status"><span></span><button>Ktheje</button></div>
+<div id="fx" aria-hidden="true"></div>
+<script>
+{
+const $=i=>document.getElementById(i), all=(q,e=document)=>[...e.querySelectorAll(q)], root=document.documentElement, B=document.body.classList, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), OUT='cubic-bezier(.16,1,.3,1)', SPR='cubic-bezier(.2,.9,.25,1.25)';
+let calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const COLOR={Chrome:'#ffc861','VS Code':'#5cc8ff',Outlook:'#8fa8ff',Slack:'#ff94b8',Word:'#86ecc4',Excel:'#a5e87a'};
+// [ora, aplikacioni, titulli, teksti, minuta]
+const DAYS=[
+[[8.4,'Outlook','Faturë për muajin dhjetor','Bashkëngjitur gjeni faturën për shërbimin e muajit dhjetor. Afati i pagesës është 15 janar.',12],[9.8,'Chrome','Moti në Himarë për fundjavën','E shtunë me diell, 16 gradë. Deti i qetë, ideal për plazhi të lirë pa turma.',18],[10.4,'Word','Kontrata e bashkëpunimit, versioni 2','Neni 4. Afati i kontratës është dymbëdhjetë muaj dhe rinovohet me marrëveshje të të dyja palëve.',52],[11.7,'Slack','#dizajni, ngjyrat e reja','Ana: e provova me portokalli më të ngrohtë dhe duket më mirë në ekran të errët.',24],[14,'Chrome','Plazhet më të bukura të Jonit','Dhërmiu dhe Gjipeja janë plazhi i parë dhe i dytë në listë. Rruga për në Gjipe bëhet në këmbë, rreth gjysmë ore nga parkimi.',34],[15.2,'VS Code','Program.cs, projekti Tide','Ndryshimi i ritmit të kapjes që leximi të mos rëndojë shfletuesin.',86]],
+[[9,'Excel','Shpenzimet e dhjetorit','Udhëtime, zyra dhe pajisje. Totali i muajit mbetet brenda planit.',40],[11.3,'Chrome','Si funksionojnë baticat','Batica dhe zbatica vijnë nga tërheqja e Hënës dhe e Diellit mbi detin.',22],[13.6,'Slack','#ekipi, takimi i së hënës','Takimi u shty në orën 10:30. Secili sjell nga një shembull.',10],[16.1,'VS Code','style.css, projekti Tide','Ngjyrat e reja dhe hapësirat e panelit.',74],[19.5,'Chrome','Recetë për tavë dheu','Mishi piqet ngadalë me gjizë dhe speca për rreth dy orë.',15]],
+[[8.8,'Outlook','Oferta nga hoteli në Sarandë','Dy netë me mëngjes, dhomë me pamje nga deti. Oferta vlen deri më 10 janar.',14],[10.9,'Word','Shënime nga intervista e parë','Përdoruesja kërkon ta gjejë shpejt atë që ka lexuar javën e kaluar.',45],[14.4,'Chrome','Biletat e trageteve për Korfuz','Nisje nga Saranda çdo mëngjes. Kontrollo orarin e dimrit.',28],[17.2,'Slack','#dizajni, ikona e re','Vala me dy vija lexohet mirë edhe kur është e vogël.',20]],
+[[9.4,'Chrome','Udhëzues për privatësinë','Çfarë duhet të dijë përdoruesi para se një program të ruajë të dhëna.',33],[12.6,'Excel','Lista e klientëve të parë','Njëzet emra për provën e parë, me shënime për secilin.',47],[15.5,'VS Code','Kërkimi pa shenja theksi','Fjala gjendet njësoj me ose pa ë dhe ç.',90],[18.6,'Outlook','Ftesë për konferencën','Prezantimi zgjat pesëmbëdhjetë minuta, pastaj pyetje.',9]],
+[[10.2,'Word','Ideja e parë për Tide','Një vend ku çdo gjë që ke parë mund të gjendet sërish.',60],[13.1,'Chrome','Historia e portit të Durrësit','Një nga portet më të vjetra të Adriatikut.',26],[16.8,'Slack','#ide, emri i produktit','Tide, sepse kujtesa vjen dhe ikën si batica.',18]]];
+const MON=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'], WEEK=['E diel','E hënë','E martë','E mërkurë','E enjte','E premte','E shtunë'], AGO=[0,1,2,7,33];
+const date=n=>{const d=new Date();d.setDate(d.getDate()-n);return d}, label=n=>{const d=date(n);return n===0?'Sot':n===1?'Dje':n<7?WEEK[d.getDay()]:n<30?'Java e kaluar':MON[d.getMonth()][0].toUpperCase()+MON[d.getMonth()].slice(1)};
+const hm=h=>`${String(Math.floor(h)).padStart(2,'0')}:${String(Math.floor(h%1*60)).padStart(2,'0')}`, dur=m=>(m>=60?`${Math.floor(m/60)} orë `:'')+`${m%60} min`;
+const MEM=DAYS.flatMap((l,day)=>l.map(([h,app,title,body,min])=>({day,h,app,title,body,min})));
+const TODAY=[0,0,0,0,0,0,0,4,14,40,54,46,20,34,55,42,0,0,0,0,0,0,0,0]; // minuta aktive për çdo orë
+
+const SKY=[[0,'0a1230','24346a','c9d4ff',1],[4.8,'1a2050','5a4a7c','e8c0d8',.8],[6.6,'5f7fc0','ffb48c','ff9a5c',.15],[9,'5aa9e6','d5efff','ffe2b0',0],[13,'3f97e0','c4eaff','fff0cc',0],[16.3,'5f93d2','ffd9a4','ffb870',0],[18,'5a4488','ff8548','ff7a30',.12],[19.4,'2b2560','b5557a','ff8a6a',.6],[21,'101840','343f7c','c9d4ff',.95],[24,'0a1230','24346a','c9d4ff',1]];
+const rgb=h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255), mix=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
+const sky=h=>{let i=0;while(i<SKY.length-2&&SKY[i+1][0]<=h)i++;const a=SKY[i],b=SKY[i+1],f=clamp((h-a[0])/(b[0]-a[0]),0,1);return{top:mix(rgb(a[1]),rgb(b[1]),f),hor:mix(rgb(a[2]),rgb(b[2]),f),glow:mix(rgb(a[3]),rgb(b[3]),f),night:a[4]+(b[4]-a[4])*f}};
+const clock=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60};
+let hour=clock(), own=true, look=sky(hour), paused=false, locked=true;
+let W=0,Hh=0,H=0,BASE=0,DEEP=1,T=0,prev=0,CALM=0,mouse=null,lamp={x:0,y:0},scroll=-1,busy=0,lastMove=0,ping={x:0,y:0,r:0,s:0,v:0},rips=[];
+
+// ---------- Uji: çdo prekje lëviz detin, lëshon pika dhe e shtyp butonin si pikë ----------
+let ac=null,sound=false;
+const plop=(f=420,v=.06)=>{if(!sound)return;ac=ac||new AudioContext();const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.9,t+.09);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.24);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.26)};
+const mid=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};
+const ripple=(x,y,s=1)=>{if(calm)return;rips.push({x,y,r:6,s});if(rips.length>6)rips.shift();all('.boat').forEach(b=>{const p=b.getBoundingClientRect();if(Math.hypot(p.x-x,p.y-y)<300*s){b.classList.remove('rock');void b.offsetWidth;b.classList.add('rock')}});wake()};
+const splash=(x,y,n=9,c='#dffaf6',k=1)=>{if(calm)return;for(let i=0;i<n;i++){const d=document.createElement('i'),a=-Math.PI*(.12+.76*(i+Math.random()*.6)/n),v=(38+Math.random()*52)*k,z=.5+Math.random()*.9;d.className='dr';d.style.background=c;$('fx').append(d);const dx=Math.cos(a)*v,dy=Math.sin(a)*v;d.animate([{transform:`translate(${x}px,${y}px) scale(${z})`},{transform:`translate(${x+dx}px,${y+dy}px) scale(${z})`,offset:.42,easing:'cubic-bezier(.5,0,.9,.5)'},{transform:`translate(${x+dx*1.35}px,${y+70*k}px) scale(.1)`,opacity:.7}],{duration:560+Math.random()*300,easing:'cubic-bezier(.1,.8,.4,1)'}).onfinish=()=>d.remove()}};
+const squash=e=>calm||e.animate([{scale:'1'},{scale:'1.05 .84',offset:.22},{scale:'.95 1.09',offset:.5},{scale:'1.02 .97',offset:.75},{scale:'1'}],{duration:620,easing:'ease-out'});
+const press=(b,x,y)=>{const r=b.getBoundingClientRect();if(b.classList.contains('liq')){b.style.setProperty('--px',x-r.x+'px');b.style.setProperty('--py',y-r.y+'px');b.classList.remove('wet');void b.offsetWidth;b.classList.add('wet')}squash(b);splash(x,y);ripple(x,y,1);plop(360+Math.random()*160)};
+addEventListener('pointerdown',e=>{if(e.button)return;const b=e.target.closest('button');if(b)press(b,e.clientX,e.clientY);else if(!e.target.closest('input,#memo,.cloud')){ripple(e.clientX,e.clientY,.8);plop(260,.04)}},true);
+addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0&&e.isTrusted&&b.matches(':focus-visible'))press(b,...mid(b))},true);
+// Butonat tërhiqen lehtë nga kursori.
+let pull=null;
+addEventListener('pointermove',e=>{const b=e.target.closest?.('.liq')||null;if(pull&&pull!==b)pull.style.translate='';pull=b;if(b&&!calm){const [x,y]=mid(b);b.style.translate=`${clamp((e.clientX-x)*.12,-7,7)}px ${clamp((e.clientY-y)*.2,-5,5)}px`}},{passive:true});
+// Çdo gjë që ruhet bie si pikë në det.
+const saved=(el,msg='U ruajt')=>{toast(msg);if(calm)return;const [x,y]=mid(el),d=document.createElement('i');d.className='dr';d.style.cssText='width:15px;height:15px;margin:-7px;border-radius:50% 0 50% 50%;background:#ffb27a';$('fx').append(d);d.animate([{transform:`translate(${x}px,${y}px) rotate(-45deg) scale(.2)`},{transform:`translate(${x}px,${y+12}px) rotate(-45deg) scale(1)`,offset:.3},{transform:`translate(${x}px,${Hh+20}px) rotate(-45deg) scale(1)`}],{duration:900,easing:'cubic-bezier(.5,0,.9,.6)'}).onfinish=()=>{d.remove();ripple(x,Hh-10,1.2);plop(300)}};
+const gulp=()=>{$('sun').classList.remove('gulp');void $('sun').offsetWidth;$('sun').classList.add('gulp')};
+let undo=null;
+const toast=(m,f)=>{const t=$('toast');t.firstChild.textContent=m;t.lastChild.hidden=!f;undo=f;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),f?5000:2200)};
+$('toast').lastChild.onclick=()=>{undo?.();$('toast').classList.remove('on')};
+
+// ---------- Kujtimet ----------
+const SAY=['Dita nisi me faturat dhe motin, pastaj kontrata mori pothuajse një orë. Pasdite u ktheve te Tide dhe ritmi i kapjes.','Një ditë e përzier: shpenzimet në mëngjes, stilet e panelit pasdite dhe një recetë në mbrëmje.','Përgatitje për Sarandën dhe shënime nga intervista e parë.','Kërkimi pa theksa ishte puna kryesore, bashkë me listën e klientëve të parë.','Këtu lindi ideja për Tide dhe emri i saj.'];
+const TOPIC=[['Të gjitha',''],['Projekti Tide','tide|kerkimi pa|privatesi'],['Dizajni','dizajn|ngjyr'],['Deti dhe udhëtimet','plazh|traget|hotel|himar|port|batica|llogara|deti'],['Puna','fatur|kontrat|shpenzim|klient|konferenc|intervist|takimi']];
+const place=()=>all('.reef').forEach(r=>{const w=r.clientWidth,narrow=w<640,ends=[];let max=0;[...r.children].forEach((e,i)=>{const x=narrow?(i%2)*26:clamp((+e.dataset.h-8)/11,0,1)*(w-270);let row=narrow?i:ends.findIndex(v=>v+26<=x);if(row<0)row=ends.length;ends[row]=x+264;max=Math.max(max,row);e.style.left=x+'px';e.style.top=row*102+(narrow?0:(i*37)%22)+'px'});r.style.height=(max+1)*102+24+'px'});
+const mem=(m,i,c='')=>`<button class="mem ${c}" data-i="${i}" data-h="${m.h}" style="--c:${COLOR[m.app]};--s:${Math.round(38+Math.min(m.min,90)/90*36)}px;--d:${3+i%4*.7}s"><span class="orb"></span><span><b>${esc(m.title)}</b><small>${m.app}, ${hm(m.h)}</small></span></button>`;
+const SPAN=d=>'Më trego këtë '+(d<3?'ditë':d<4?'javë':'muaj');
+$('days').innerHTML=DAYS.map((_,d)=>{const t=date(AGO[d]);return `<section class="day" id="d${d}"><h2>${label(AGO[d])}</h2><p>${AGO[d]<30?`${t.getDate()} ${MON[t.getMonth()]}, `:''}<span class="n"></span></p><button class="pill liq say" data-d="${d}" aria-expanded="false">${SPAN(d)}</button><div class="reef"></div></section>`}).join('');
+let topic=0;
+const fill=d=>{const l=MEM.map((m,i)=>[m,i]).filter(([m])=>m.day===d&&!m.off);document.querySelector(`#d${d} .reef`).innerHTML=l.map(([m,i])=>mem(m,i)).join('');document.querySelector(`#d${d} .n`).textContent=l.length===1?'1 kujtim':l.length+' kujtime';sift()};
+const sift=()=>{const re=topic&&new RegExp(TOPIC[topic][1]);all('.mem').forEach(e=>{const m=MEM[e.dataset.i];e.classList.toggle('sunk',!!re&&!re.test(plain(m.title+' '+m.body)));e.tabIndex=e.classList.contains('sunk')?-1:0})};
+DAYS.forEach((_,d)=>fill(d));
+const eye=new IntersectionObserver(l=>l.forEach(e=>e.target.classList.toggle('seen',e.isIntersecting)));all('.day').forEach(e=>eye.observe(e));
+$('filter').innerHTML=TOPIC.map((t,i)=>`<button class="pill liq" data-t="${i}" aria-pressed="${!i}">${t[0]}</button>`).join('');
+$('filter').onclick=e=>{const b=e.target.closest('button');if(!b)return;topic=+b.dataset.t;all('button',$('filter')).forEach((x,i)=>x.setAttribute('aria-pressed',i===topic));sift()};
+const pop=(el,then)=>{const o=el.querySelector('.orb')||el,[x,y]=mid(o),c=getComputedStyle(el).getPropertyValue('--c')||'#dffaf6';splash(x,y,16,c,1.5);ripple(x,y,1.5);plop(620,.08);if(calm)return then();el.animate([{scale:'1',opacity:1},{scale:'1.25',opacity:.7,offset:.35},{scale:'.2',opacity:0}],{duration:320,easing:'ease-out'}).onfinish=then};
+
+// Dita tregohet me fjalë që dalin nga uji.
+const day3=e=>{const b=e.target.closest('.say');if(!b)return false;const open=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!open);b.textContent=open?SPAN(b.dataset.d):'Mbylle';if(open)b.nextElementSibling.remove();else{const p=document.createElement('p');p.className='told';p.innerHTML=SAY[b.dataset.d].split(' ').map((w,n)=>`<i style="--n:${n}">${esc(w)} </i>`).join('');b.after(p)}return true};
+
+// ---------- Flluska që hapet: kujtimi dhe koha e ditës ----------
+let from=null,shown=-1;
+const sheet=(html,x,y,c,el)=>{const b=$('memo'),was=b.className==='on';if(!was)from=el;b.style.setProperty('--x',x+'px');b.style.setProperty('--y',y+'px');b.style.setProperty('--c',c);void b.offsetWidth;$('text').innerHTML=html;b.scrollTop=0;if(!calm&&was)$('text').animate([{opacity:0,transform:'translateY(24px)'},{opacity:1,transform:'none'}],{duration:500,easing:OUT});b.className='on';$('close').focus({preventScroll:true})};
+const open=(i,el)=>{shown=i;const m=MEM[i],[x,y]=mid(el.querySelector('.orb')||el),l=MEM.map((x,n)=>[x,n]).filter(([x])=>x.day===m.day&&!x.off).sort((a,c)=>a[0].h-c[0].h),at=l.findIndex(([,n])=>n===i),side=(x,t)=>x?`<button class="liq" data-i="${x[1]}" style="--c:${COLOR[x[0].app]};--s:44px"><span class="orb"></span><span><small>${t}, ${hm(x[0].h)}</small><b>${esc(x[0].title)}</b></span></button>`:'';
+ sheet(`<p class="meta">${m.app}, ${label(AGO[m.day]).toLowerCase()} në ${hm(m.h)}, ${m.min} min</p><h2>${esc(m.title)}</h2>${m.app==='Chrome'?'<a href="https://example.com" target="_blank" rel="noopener noreferrer">https://example.com</a>':''}<p>${esc(m.body)}</p><div class="acts"><button class="liq" data-a="copy">Kopjo tekstin</button><button class="liq soft" data-a="del">Fshije</button></div><div class="around">${side(l[at-1],'Pak më parë')}${side(l[at+1],'Pak më pas')}</div>`,x,y,COLOR[m.app],el)};
+const shut=()=>{const b=$('memo');if(b.className!=='on')return;b.className='off';setTimeout(()=>{if(b.className==='off')b.className=''},calm?0:450);from?.focus?.({preventScroll:true})};
+$('close').onclick=shut;
+$('text').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.i)return open(+b.dataset.i,b);
+ if(b.dataset.a==='copy'){let ok=true;try{await navigator.clipboard.writeText(MEM[shown].title+'\n'+MEM[shown].body)}catch{ok=false}b.textContent=ok?'U kopjua':'Nuk u kopjua';squash(b);if(ok)gulp();setTimeout(()=>b.isConnected&&(b.textContent='Kopjo tekstin'),1600)}
+ if(b.dataset.a==='del'){const i=shown,m=MEM[i];shut();$('found').hidden=true;setTimeout(()=>{const el=document.querySelector(`.mem[data-i="${i}"]`);m.off=true;const done=()=>{fill(m.day);place()};el?pop(el,done):done();toast('U fshi: '+m.title,()=>{m.off=false;fill(m.day);place();const n=document.querySelector(`.mem[data-i="${i}"]`);n?.classList.add('new')})},calm?0:380)}};
+$('days').onclick=e=>{if(day3(e))return;const m=e.target.closest('.mem');if(m)open(+m.dataset.i,m)};
+const SPENT=[['VS Code',124],['Chrome',71],['Word',52],['Outlook',36],['Slack',26]];
+const today=(x,y,el)=>sheet(`<p class="meta">Koha jote sot</p><h2>${dur(309)} punë</h2><div class="tubes">${SPENT.map(([a,m],n)=>`<div><span class="tube"><i style="--c:${COLOR[a]};--y:${(100-m/124*88).toFixed(0)}%;--n:${n}"><svg viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M0 10q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V200H0z"/></svg></i></span>${a}<small>${dur(m)}</small></div>`).join('')}</div>`,x,y,'#5cc8ff',el);
+
+const FS=`precision highp float;uniform vec2 R,LAMP,SUN;uniform float K,T,S,H,CALM,DEEP,NIGHT,PS;uniform vec3 TOP,HOR,GLOW,PING;uniform sampler2D DAY;uniform float BASE;uniform vec4 RIP[6];
+float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}
+float sf(float x,float k){return H-texture2D(DAY,vec2(x/R.x,.5)).r*90.*(1.-CALM*.5)-(1.-CALM*.94)*(sin(x/92.+T*.7+k)*8.+sin(x/37.-T*1.1+k*2.)*3.);}
+float dots(vec2 q,float cut){vec2 i=floor(q);float r=h1(i);if(r<cut)return 0.;vec2 o=vec2(h1(i+3.1),h1(i+8.7))*.7+.15;return smoothstep(.075,0.,length(fract(q)-o))*(.55+.45*sin(T*1.4+r*60.));}
+void main(){vec2 p=vec2(gl_FragCoord.x,R.y*K-gl_FragCoord.y)/K;float hl=0.;for(int i=0;i<6;i++){vec2 q=p-RIP[i].xy;float l=length(q)+.001,z=l-RIP[i].z,a=RIP[i].w*exp(-z*z/1300.)*sin(z*.17);p+=q/l*a*11.;hl+=a;}float wy=p.y+S;vec2 w=vec2(p.x,wy);float s=sf(p.x,0.),e=smoothstep(-1.6,1.6,wy-s);vec3 c=vec3(0.),g=c;
+ if(e<1.){float hi=clamp((BASE-wy)/max(BASE,1.),0.,1.),v=clamp((wy-BASE)/(H-BASE),0.,1.);c=mix(TOP,HOR,pow(v,1.5));c=mix(c,TOP*.3+vec3(.02,.03,.1),smoothstep(0.,.8,hi));
+  float cl=smoothstep(.5,.82,fb(vec2(p.x/380.+T*.012,wy/74.)));c=mix(c,mix(HOR,vec3(1.),.45),cl*.42*(1.-NIGHT*.85)*max(smoothstep(0.,.5,v),smoothstep(0.,.2,hi)*(1.-hi)));
+  c+=max(smoothstep(.25,.85,NIGHT)*(1.-v*v),smoothstep(.2,.9,hi))*dots(w/30.,.8)*vec3(.95,.97,1.);
+  float d=length(w-SUN);c+=GLOW*(exp(-d/150.)*.5+exp(-d/480.)*.32);
+  for(int i=2;i>0;i--){float k=float(i),b=sf(p.x*(1.+k*.13)+k*140.,k*2.)-k*15.;c=mix(c,mix(vec3(.06,.47,.52),HOR,.25+k*.17)*(1.-NIGHT*.45),.9*smoothstep(-1.6,1.6,wy-b));}
+  g=c;}
+ if(e>0.){float d=max(0.,wy-s),u=clamp(d/DEEP,0.,1.);
+  c=mix(vec3(.05,.44,.48),vec3(.03,.30,.39),smoothstep(0.,.18,u));c=mix(c,vec3(.03,.18,.32),smoothstep(.15,.45,u));c=mix(c,vec3(.035,.09,.22),smoothstep(.42,.75,u));c=mix(c,vec3(.03,.035,.12),smoothstep(.72,1.,u));
+  c*=1.-NIGHT*.38*exp(-d/900.);
+  float a=(p.x-SUN.x)/(d+430.),ray=ns(vec2(a*13.+T*.05,T*.13))*ns(vec2(a*29.+7.,T*.09-3.));c+=mix(GLOW,vec3(.55,.95,.9),.55)*ray*exp(-d/560.)*.42*(1.-NIGHT*.55);
+  c+=GLOW*exp(-abs(p.x-SUN.x+sin(wy/9.+T*2.)*5.)/(26.+d*.3))*exp(-d/110.)*.55;
+  float ca=abs(ns(vec2(p.x/46.+T*.22,wy/30.-T*.1))-ns(vec2(p.x/39.-T*.17,wy/34.+4.)));c+=vec3(.5,.9,.85)*smoothstep(.07,0.,ca)*exp(-d/120.)*.075;
+  c=mix(c,mix(HOR,vec3(1.),.4),exp(-d/3.5)*.55);
+  float l=length(p-LAMP),near=exp(-l/150.);
+  c+=vec3(.5,1.,.92)*(dots(vec2(p.x+sin(wy/80.+T*.3)*7.,wy+T*7.)/44.,.62)+dots(vec2(p.x-T*3.,wy+T*3.)/27.,.86)*.7)*(.1+u*.42+near*1.5);
+  c+=vec3(1.,.46,.17)*(exp(-l/190.)*.34+exp(-l/60.)*.2)*smoothstep(.03,.25,u);}
+ c=mix(g,c,e);
+ float r=length(p-PING.xy)-PING.z;c+=vec3(1.,.72,.46)*PS*(exp(-abs(r)/7.)*.8+step(r,0.)*exp(r/130.)*.22);
+ c+=hl*vec3(.13,.15,.15);
+ c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.92,1.,1.06),CALM*.5);
+ gl_FragColor=vec4(c+(h1(gl_FragCoord.xy+fract(T))-.5)/160.,1.);}`;
+
+const day=x=>{let a=0,b=0;TODAY.forEach((m,i)=>{const k=Math.exp(-((x*24-i-.5)**2)/1.1);a+=k*m;b+=k});return a/b/60};
+const DAYTEX=new Uint8Array(256).map((_,i)=>Math.round(day(i/255)*255));
+const cv=$('sea'), gl=cv.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'}), scale=.6, U={}, RIP=new Float32Array(24);
+if(gl){const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}, p=gl.createProgram();
+ gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);gl.useProgram(p);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,256,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,DAYTEX);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ for(const n of ['R','LAMP','SUN','K','T','S','H','BASE','CALM','DEEP','NIGHT','PS','TOP','HOR','GLOW','PING','RIP'])U[n]=gl.getUniformLocation(p,n)}
+else cv.style.background='linear-gradient(#5a4488,#ff8548 60%,#0e737c 61%,#0a3350)';
+
+const bobEl=document.querySelector('.bob'),haloEl=document.querySelector('.halo');
+const GATE=()=>H+Hh*.16;
+const surf=x=>{const i=clamp(x/W,0,1)*255,a=Math.floor(i),b=Math.min(255,a+1),f=i-a;return H-(DAYTEX[a]*(1-f)+DAYTEX[b]*f)/255*90*(1-CALM*.5)-(1-CALM*.94)*(Math.sin(x/92+T*.7)*8+Math.sin(x/37-T*1.1)*3)};
+const size=()=>{const w=root.clientWidth,h=innerHeight,home=scroll>=0&&Math.abs(scrollY-BASE)<4;if(w!==W||h!==Hh){W=w;Hh=h;cv.width=W*scale;cv.height=Hh*scale;gl?.viewport(0,0,cv.width,cv.height)}place();BASE=$('sky').offsetTop;H=Math.round(BASE+Hh*.74);DEEP=root.scrollHeight-H;if(home&&!locked)scrollTo(0,BASE);if(locked)scrollTo(0,GATE());moor();slide(false);busy=9;wake()};
+
+// ---------- Detyrat: letra paloset, bëhet varkë dhe lundron ----------
+let TASKS=[];
+const moor=()=>{const sx=hour/24,s=W<700?[.05,.21,.37]:[.05,.22,.39,.56,.73],used=new Set();// varka mban vendin e vet, përveç kur dielli i vjen sipër
+ TASKS.forEach(k=>{if(s.includes(k.goal)&&!used.has(k.goal)&&Math.abs(k.goal+.06-sx)>.1)used.add(k.goal);else k.goal=null});
+ const need=TASKS.filter(k=>k.goal===null),free=s.filter(v=>!used.has(v)).sort((a,b)=>Math.abs(b+.06-sx)-Math.abs(a+.06-sx)).slice(0,need.length).sort((a,b)=>a-b);need.forEach((k,i)=>k.goal=free[i]??2);
+ TASKS.forEach(k=>{k.x??=k.goal;k.el.style.setProperty('--pole',(W<1250&&s.indexOf(k.goal)%2?62:12)+'px')})};
+const boat=t=>{const el=document.createElement('button');el.className='boat';el.setAttribute('aria-label','Kryeje: '+t);el.innerHTML='<i></i><b></b><svg viewBox="0 0 68 46" aria-hidden="true"><path fill="#fff" d="M34 4 52 27H16z"/><path fill="#dfe9ee" d="M34 4v23h18z"/><path fill="#fff" d="M4 21 18 40h32l14-19-13 6H17z"/><path fill="#cfdde4" d="M17 27h34l13-6-14 19H34z"/></svg>';el.querySelector('b').textContent=t;$('boats').append(el);const k={t,el};TASKS.push(k);el.onclick=()=>finish(k);return k};
+const sum=()=>{$('sum').innerHTML=`Sot ke punuar <button id="spent">${dur(309)}</button>`};
+const finish=k=>{k.sail=performance.now();k.el.classList.add('gone');k.el.tabIndex=-1;gulp();plop(520);wake();k.end=setTimeout(()=>{k.el.remove();TASKS=TASKS.filter(x=>x!==k);moor()},5300);toast('U krye: '+k.t,()=>{clearTimeout(k.end);k.sail=0;sum();k.el.classList.remove('gone');k.el.tabIndex=0;wake()});
+ if(TASKS.every(x=>x.sail))setTimeout(()=>{if(!TASKS.every(x=>x.sail))return;$('sum').textContent='Të gjitha detyrat u kryen. Deti është i yti.';if(calm)return;$('sun').animate([{translate:'0 0',rotate:'0deg'},{translate:'0 -190px',rotate:'200deg',offset:.45,easing:'cubic-bezier(.5,0,.8,.5)'},{translate:'0 0',rotate:'360deg'}],{duration:1500,easing:'cubic-bezier(.2,.8,.5,1)'}).onfinish=()=>{splash(lamp.x,lamp.y+40,26,'#ffcf9e',2.4);ripple(lamp.x,lamp.y+40,2.2);plop(240,.1)}},calm?0:1500)};
+['Dërgo faturën e dhjetorit','Lexo versionin 2 të kontratës','Zgjidh ngjyrat me Anën'].forEach(boat);
+$('add').querySelector('form').onsubmit=e=>{e.preventDefault();const box=$('add'),i=$('task'),t=i.value.trim();if(!box.classList.contains('on')){box.classList.add('on');i.tabIndex=0;i.focus();box.querySelector('button').textContent='Hidhe në det';return}
+ if(!t){box.classList.remove('on');i.tabIndex=-1;box.querySelector('button').textContent='Detyrë e re';return}
+ if(TASKS.length>=(W<700?3:5))return toast('Deti është plot. Kryej një varkë më parë.');
+ const r=i.getBoundingClientRect();i.value='';sum();const k=boat(t);k.el.style.visibility='hidden';k.hide=true;moor();const land=()=>{k.hide=false;k.x=k.goal;const x=k.goal*W+20,y=surf(x)-scrollY;splash(x,y,16,'#fff',1.4);ripple(x,y,1.7);plop(300,.08);wake()};if(calm)return land();
+ const p=document.createElement('div'),x=k.goal*W+20,y=surf(x)-scrollY-20;p.className='paper';p.textContent=t;p.style.cssText=`width:${r.width}px;height:${r.height}px`;$('fx').append(p);const R='polygon(0 0,50% 0,100% 0,100% 50%,100% 100%,0 100%,0 50%)',A=`translate(${r.x}px,${r.y}px)`,cx=x-r.width/2,cy=y-r.height/2,k2=68/r.width;
+ p.animate([{transform:A,clipPath:R},{transform:`translate(${r.x}px,${r.y-34}px) rotate(-4deg)`,clipPath:R,offset:.22},{transform:`translate(${(r.x+cx)/2}px,${r.y-70}px) rotate(9deg) scale(.7,1.1)`,clipPath:'polygon(12% 30%,50% 0,88% 30%,100% 45%,85% 100%,15% 100%,0 45%)',color:'transparent',offset:.55},{transform:`translate(${cx}px,${cy}px) scale(${k2},1)`,clipPath:'polygon(25% 55%,50% 0,75% 55%,100% 45%,75% 100%,25% 100%,0 45%)',color:'transparent'}],{duration:1150,easing:'cubic-bezier(.45,0,.4,1)'}).onfinish=()=>{p.remove();land()}};
+
+// ---------- Vizatimi: zgjohet vetëm kur duhet ----------
+let raf=0,timer=0;
+const wake=()=>{clearTimeout(timer);cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)};
+const rest=now=>{if(document.hidden)return;if(busy>0||ping.s>.01||rips.length||TASKS.some(k=>(k.sail&&now-k.sail<3200)||Math.abs(k.goal-k.x)>.002))wake();else timer=setTimeout(wake,!document.hasFocus()?300:now-lastMove>20000?58:26)};
+const frame=now=>{if(!document.hidden)paint(now);rest(now)};
+const paint=now=>{const S=scrollY;if(S!==scroll)busy=14;busy--;scroll=S;const dt=Math.min(.05,(now-prev)/1000);prev=now;T+=calm?0:dt*(1-CALM*.8);CALM+=((paused?1:0)-CALM)*Math.min(1,dt*2.2);
+ const sx=clamp(hour/24*W,W*.06,W>860?W-250:W*.88), sy=surf(sx)-34, under=!locked&&S>H-120, above=!locked&&S<BASE-Hh*.3, free=under||above||locked;B.toggle('under',under||locked);B.toggle('above',above);B.toggle('moved',S>30);B.toggle('free',free);
+ const m=mouse||{x:W*.5,y:Hh*.5}, goal=locked?{x:W/2,y:Hh*.27}:under?{x:clamp(m.x+46,60,W-60),y:clamp(m.y+52,120,Hh-70)}:above?{x:W*.62,y:Math.max(150,Hh*.21)-S*.9}:{x:sx,y:sy-S}, k=free?1-Math.exp(-dt*3.4):1-Math.exp(-dt*(lamp.free?5:60));
+ lamp.x+=(goal.x-lamp.x)*k;lamp.y+=(goal.y-lamp.y)*k;if(free)lamp.free=true;else if(Math.hypot(goal.x-lamp.x,goal.y-lamp.y)<3)lamp.free=false;const z=under?.62:locked?1.15:1;lamp.z=(lamp.z||1)+(z-(lamp.z||1))*Math.min(1,dt*5);
+ {const a=Math.sin(T*1.12),b=1.05-.05*Math.cos(T*1.12);bobEl.style.transform=`translateY(${(-1.5-1.5*Math.cos(T*1.12+1)).toFixed(2)}%) rotate(${(a*3).toFixed(2)}deg)`;haloEl.style.transform=`scale(${b.toFixed(3)})`}
+ $('sun').style.transform=`translate(${lamp.x}px,${lamp.y}px) scale(${lamp.z})`;
+ TASKS.forEach((t,i)=>{t.x+=(t.goal-t.x)*Math.min(1,dt*3);let x=t.x*W+20,q=1,o=1;if(t.sail){const p=clamp((now-t.sail)/3000,0,1),e=p*p;x+=e*W*.5;q=1-p*.75;o=1-Math.max(0,p-.55)/.45}const w=surf(x),y=w-S-(1-q)*46,tilt=(surf(x+22)-surf(x-22))/44*(W<700?7:12);t.el.style.transform=`translate(${x}px,${y}px) scale(${q}) rotate(${tilt}deg)`;t.el.style.opacity=o;if(W<700)t.el.style.setProperty('--pole',Math.max(4,w+200-H-i*42)+'px');t.el.style.visibility=t.hide||y<-160||y>Hh+200||o<=0?'hidden':''});
+ if(ping.s>.01){ping.r+=dt*ping.v;ping.s*=Math.exp(-dt*1.5)}
+ rips.forEach(r=>{r.r+=dt*300;r.s*=Math.exp(-dt*1.9)});rips=rips.filter(r=>r.s>.03);RIP.fill(0);rips.forEach((r,i)=>RIP.set([r.x,r.y,r.r,r.s],i*4));
+ if(gl){gl.uniform2f(U.R,W,Hh);gl.uniform1f(U.K,scale);gl.uniform1f(U.T,T);gl.uniform1f(U.S,S);gl.uniform1f(U.H,H);gl.uniform1f(U.BASE,BASE);gl.uniform1f(U.CALM,CALM);gl.uniform1f(U.DEEP,DEEP);gl.uniform1f(U.NIGHT,look.night);gl.uniform1f(U.PS,ping.s);gl.uniform2f(U.LAMP,lamp.x,lamp.y);gl.uniform2f(U.SUN,above?lamp.x:sx,above?lamp.y+S:sy);gl.uniform3fv(U.TOP,look.top);gl.uniform3fv(U.HOR,look.hor);gl.uniform3fv(U.GLOW,look.glow);gl.uniform3f(U.PING,ping.x,ping.y,ping.r);gl.uniform4fv(U.RIP,RIP);gl.drawArrays(gl.TRIANGLES,0,3)}
+ const near=mouse&&!free&&$('found').hidden&&!mouse.busy&&Math.abs(mouse.y+S-surf(mouse.x))<60;$('tip').classList.toggle('on',!!near);root.style.cursor=near?'pointer':'';if(near){const i=Math.floor(clamp(mouse.x/W,0,.999)*24),y=surf(mouse.x)-S;$('tip').textContent=`Ora ${i}:00, ${TODAY[i]?TODAY[i]+' min punë':'pa punë'}`;$('tip').style.transform=`translate(${clamp(mouse.x,90,W-90)}px,${y+26}px) translateX(-50%)`}
+ let c=above?0:1;if(under)DAYS.forEach((_,d)=>{if($('d'+d).offsetTop<S+Hh*.5)c=d+2});if(c!==paint.c){paint.c=c;[...$('gauge').children].forEach((b,i)=>b.setAttribute('aria-current',i===c))}};
+
+const setHour=h=>{hour=h;look=sky(h);B.toggle('night',look.night>.5);const c=mix(look.top,look.hor,.3),l=.2126*c[0]**2.2+.7152*c[1]**2.2+.0722*c[2]**2.2;root.style.setProperty('--skyink',l>.24?'#0c2733':'#fff');$('hello').textContent=h>=4&&h<11?'Mirëmëngjes':h>=11&&h<17?'Mirëdita':'Mirëmbrëma';$('time').textContent=hm(h);$('hour').value=h;busy=9;if(W){moor();wake()}};
+$('hour').oninput=e=>{own=false;setHour(+e.target.value)};$('now').onclick=()=>{own=true;setHour(clock())};setInterval(()=>own&&setHour(clock()),60000);
+sum();$('sum').onclick=e=>{const b=e.target.closest('button');if(b)today(...mid(b),b)};
+addEventListener('click',e=>{if($('tip').classList.contains('on')&&!e.target.closest('button,input,#memo'))today(e.clientX,e.clientY)});
+addEventListener('pointermove',e=>{mouse={x:e.clientX,y:e.clientY,busy:!!e.target.closest?.('button,header,#clock,#add,#gauge,#memo')};lastMove=e.timeStamp;const dx=mouse.x-lamp.x,dy=mouse.y-lamp.y,d=Math.hypot(dx,dy)||1,k=Math.min(d/80,8);document.querySelector('.look').style.transform=`translate(${dx/d*k}px,${dy/d*k}px)`},{passive:true});
+setInterval(()=>{if(calm)return;$('sun').classList.add('blink');setTimeout(()=>$('sun').classList.remove('blink'),150)},4300);
+
+// ---------- Lëvizja në botë: qielli, sipërfaqja, thellësia ----------
+const travel=(to,ms=1500)=>new Promise(done=>{if(calm){scrollTo(0,to());return done()}const a=scrollY;let t0=0,stop=false;const off=()=>{stop=true;for(const n of ['wheel','touchstart','keydown'])removeEventListener(n,off);done()};for(const n of ['wheel','touchstart','keydown'])addEventListener(n,off,{passive:true});const step=n=>{if(stop)return;t0=t0||n;const p=Math.min(1,(n-t0)/ms),e=p<.5?4*p*p*p:1-(-2*p+2)**3/2;scrollTo(0,a+(to()-a)*e);p<1?requestAnimationFrame(step):off()};requestAnimationFrame(step)});
+const HEAD=()=>document.querySelector('header').offsetHeight, goTo=[()=>0,()=>BASE,...DAYS.map((_,d)=>()=>$('d'+d).offsetTop-HEAD()+24)];
+$('gauge').innerHTML=['Cilësimet','Sipërfaqja',...AGO.map(label)].map((t,i)=>`<button data-p="${i}">${t}</button>`).join('');
+$('gauge').onclick=e=>{const b=e.target.closest('button');if(b)travel(goTo[b.dataset.p])};
+$('gear').onclick=()=>travel(B.contains('above')?goTo[1]:goTo[0]);$('dive').onclick=()=>travel(()=>$('filter').offsetTop-HEAD()+20);$('toTop').onclick=()=>travel(goTo[1],2200);
+const brand=document.querySelector('.brand');brand.style.cursor='pointer';brand.onclick=()=>travel(goTo[1]);
+$('rec').onclick=()=>{paused=!paused;B.toggle('paused',paused);$('rec').textContent=paused?'Në pauzë':'Po regjistron';ripple(...mid($('rec')),2);wake()};
+
+// ---------- Kërkimi ----------
+const lit=(s,q)=>{const p=plain(s),k=plain(q);if(!k||p.length!==s.length)return esc(s);let o='',i=0,j;while((j=p.indexOf(k,i))>=0){o+=esc(s.slice(i,j))+`<mark>${esc(s.slice(j,j+k.length))}</mark>`;i=j+k.length}return o+esc(s.slice(i))};
+const find=q=>{const hits=MEM.map((m,i)=>[m,i]).filter(([m])=>!m.off&&plain(m.title+' '+m.body+' '+m.app).includes(plain(q)));ping={x:lamp.x,y:lamp.y,r:10,s:1.3,v:1150};gulp();plop(200,.1);wake();
+ setTimeout(()=>{$('found').hidden=false;$('list').innerHTML=`<h2>${hits.length?(hits.length===1?'1 kujtim doli':hits.length+' kujtime dolën')+' në sipërfaqe':`Nuk gjeta asgjë për “${esc(q)}”`}</h2>`+(hits.length?hits.map(([m,i])=>`<button class="hit liq" data-i="${i}" style="--c:${COLOR[m.app]};--s:52px"><span class="orb"></span><span><small>${m.app}, ${label(AGO[m.day]).toLowerCase()} në ${hm(m.h)}</small><b>${lit(m.title,q)}</b><p>${lit(m.body,q)}</p></span></button>`).join(''):'<p>Provo një fjalë më të shkurtër.</p>');
+  if(!hits.length)no();if(!calm)all('.hit').forEach((h,n)=>{const depth=MEM[h.dataset.i].day;h.animate([{transform:`translateY(${Hh*(.7+depth*.25)}px) scale(.7)`,opacity:0},{opacity:1,offset:.35},{transform:'none',opacity:1}],{duration:800+depth*260,delay:n*50,easing:OUT,fill:'backwards'})})},calm?0:480)};
+const no=()=>calm||$('sun').querySelector('.bob').animate([{translate:'0'},{translate:'-9%'},{translate:'9%'},{translate:'-7%'},{translate:'5%'},{translate:'0'}],{duration:560});
+$('form').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();q?find(q):no()};
+const clear=()=>{$('found').hidden=true};
+$('found').onclick=e=>{const h=e.target.closest('.hit');if(h)open(+h.dataset.i,h);else if(e.target===$('found')||e.target===$('list'))clear()};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('memo').className==='on'?shut():clear();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!locked){e.preventDefault();$('q').focus();$('q').select()}});
+// Çdo shkronjë është një pikë shiu.
+for(const i of ['q','code','task'])$(i).addEventListener('input',e=>{const r=e.target.getBoundingClientRect();ripple(clamp(r.x+20+e.target.value.length*9.5,r.x,r.right),r.y+r.height/2,.55);plop(500+e.target.value.length*18,.03);if(i==='q'&&!e.target.value)clear()});
+
+// ---------- Cilësimet ----------
+const sw=(el,f)=>el.addEventListener('click',()=>{const on=el.getAttribute('aria-checked')!=='true';el.setAttribute('aria-checked',on);f(on,el)});
+$('apps').innerHTML=Object.keys(COLOR).map((a,i)=>`<div class="line"><span>${a}</span><button class="sw" role="switch" aria-checked="${i<5}" aria-label="${a}"><i></i></button></div>`).join('');
+all('#apps .sw').forEach(b=>sw(b,(on,el)=>saved(el,el.ariaLabel+(on?': Tide e sheh':': Tide nuk e sheh'))));
+sw($('sound'),(on,el)=>{sound=on;saved(el,on?'Tingujt u ndezën':'Tingujt u fikën');plop(420,.1)});
+sw($('motion'),(on,el)=>{calm=!on;B.toggle('calm',calm);saved(el,on?'Animacionet u ndezën':'Animacionet u fikën');wake()});$('motion').setAttribute('aria-checked',!calm);B.toggle('calm',calm);
+const chip=(t,fresh)=>{const c=document.createElement('span');c.className='chip';c.append(t);const b=document.createElement('button');b.textContent='×';b.ariaLabel='Hiq '+t;c.append(b);$('sites').append(c);if(fresh&&!calm)c.animate([{scale:'0'},{scale:'1.15',offset:.6},{scale:'1'}],{duration:520,easing:'ease-out'});b.onclick=()=>pop(c,()=>{c.remove();toast('U hoq: '+t,()=>chip(t,true))})};
+['*bank*','paypal.com','bitwarden.com','accounts.google.com'].forEach(t=>chip(t));
+$('site').onsubmit=e=>{e.preventDefault();const i=e.target.querySelector('input'),t=i.value.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/,'').split('/')[0];if(!/^[\p{L}\p{N}.*-]+$/u.test(t)||!/[\p{L}\p{N}]/u.test(t)){squash(i);no();return toast('Kjo faqe nuk kuptohet')}i.value='';chip(t,true);saved(i,t+' nuk do të ruhet')};
+const KEEP=['30 ditë','90 ditë','1 vit','Gjithmonë'];let keep=3;
+$('keep').insertAdjacentHTML('beforeend',KEEP.map((t,i)=>`<button role="radio" aria-checked="${i===3}">${t}</button>`).join(''));
+const slide=move=>{const b=$('keep').children[keep+1],i=$('keep').firstElementChild,a=i.offsetLeft,w=i.offsetWidth,x=b.offsetLeft,n=b.offsetWidth;i.style.left=x+'px';i.style.width=n+'px';if(move&&!calm)i.animate([{left:a+'px',width:w+'px'},{left:Math.min(a,x)+'px',width:Math.max(a+w,x+n)-Math.min(a,x)+'px',top:'9px',bottom:'9px',offset:.45},{left:x+'px',width:n+'px'}],{duration:520,easing:'ease-in-out'})};
+all('button',$('keep')).forEach((b,i)=>b.onclick=()=>{keep=i;all('button',$('keep')).forEach((x,j)=>x.setAttribute('aria-checked',i===j));slide(true);saved(b,i===3?'Kujtimet ruhen gjithmonë':'Kujtimet ruhen '+KEEP[i])});
+// Fshirja kërkon ta mbash shtypur: uji mbush butonin, dhe nëse e lëshon, zbrazet.
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;$('from').value=$('to').value=iso(date(7));
+{const b=$('wipe'),s=b.firstChild;let t=0;const up=()=>{clearTimeout(t);if(b.classList.contains('down')){b.classList.remove('down');s.textContent='Mbaj shtypur për të fshirë'}},down=()=>{if(b.classList.contains('down'))return;const a=$('from').value,z=$('to').value,l=MEM.filter(m=>!m.off&&iso(date(AGO[m.day]))>=a&&iso(date(AGO[m.day]))<=z);if(!a||!z||a>z||!l.length){no();return toast('Nuk ka kujtime në këtë periudhë')}b.classList.add('down');s.textContent=`Po fshihen ${l.length} kujtime…`;t=setTimeout(()=>{up();const [x,y]=mid(b);splash(x,y,26,'#ff8a5c',2);ripple(x,y,2.2);plop(180,.1);l.forEach(m=>m.off=true);DAYS.forEach((_,d)=>fill(d));place();toast(`U fshinë ${l.length} kujtime`)},1500)};
+ b.onpointerdown=down;for(const n of ['pointerup','pointerleave','pointercancel','blur'])b.addEventListener(n,up);b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();down()}};b.onkeyup=up}
+
+// ---------- Kapja e re: pikë nga dielli që bëhet kujtim ----------
+const LIVE=[['Chrome','Orari i dimrit në Llogara'],['Slack','#ekipi, foto nga deti'],['Outlook','Konfirmimi i rezervimit']];
+setInterval(()=>{if(locked||paused||calm||document.hidden||B.contains('free')||!LIVE.length||!$('found').hidden||$('memo').className)return;const [app,title]=LIVE.shift(),d=document.createElement('i');d.className='drop';$('fx').append(d);gulp();const x=lamp.x,y=lamp.y;
+ d.animate([{transform:`translate(${x}px,${y-90}px) rotate(-45deg) scale(.3)`,opacity:0},{opacity:1,offset:.25},{transform:`translate(${x+70}px,${surf(x+70)-scrollY}px) rotate(-45deg)`}],{duration:900,easing:'cubic-bezier(.5,0,.9,.6)'}).onfinish=()=>{d.remove();const y2=surf(x+70)-scrollY;ripple(x+70,y2,1.5);splash(x+70,y2,10,'#ffd9b0');plop(340);MEM.push({day:0,h:hour,app,title,body:'Sapo u ruajt nga '+app+'.',min:3});fill(0);place();DEEP=root.scrollHeight-H;toast('Kujtim i ri: '+title)}},8000);
+
+// ---------- Hyrja dhe dalja ----------
+$('gate').querySelector('form').onsubmit=async e=>{e.preventDefault();const i=$('code'),v=i.value.trim();if(v.length<4){no();plop(140,.08);if(!calm)$('gate').querySelector('form').animate([{translate:'0'},{translate:'-14px 3px'},{translate:'12px -3px'},{translate:'-8px 2px'},{translate:'4px'},{translate:'0'}],{duration:520});$('wrong').textContent='Kodi ka të paktën 4 shenja.';return}
+ $('wrong').textContent='';const r=i.getBoundingClientRect();i.value='';i.blur();if(!calm){[...v].slice(0,16).forEach((c,n)=>{const b=document.createElement('b');b.className='fly';b.textContent='•';$('fx').append(b);const x=r.x+18+n*13,y=r.y+6;b.animate([{transform:`translate(${x}px,${y}px)`,opacity:1},{transform:`translate(${(x+lamp.x)/2+(n%2?70:-70)}px,${(y+lamp.y)/2}px) scale(1.5)`,offset:.5},{transform:`translate(${lamp.x}px,${lamp.y}px) scale(.2)`,opacity:.4}],{duration:720,delay:n*55,easing:'ease-in-out',fill:'both'}).onfinish=()=>{b.remove();gulp();plop(420+n*40)}});await new Promise(k=>setTimeout(k,760+Math.min(v.length,16)*55))}
+ ping={x:lamp.x,y:lamp.y,r:10,s:1.4,v:900};$('gate').classList.add('bye');await new Promise(k=>setTimeout(k,calm?0:350));$('gate').hidden=true;locked=false;B.remove('locked');await travel(goTo[1],2400);B.add('ready');wake()};
+$('out').onclick=async()=>{await travel(GATE,1700);locked=true;B.add('locked');B.remove('ready');$('gate').hidden=false;void $('gate').offsetWidth;$('gate').classList.remove('bye');$('code').focus();wake()};
+
+history.scrollRestoration='manual';setHour(hour);size();lamp={x:W/2,y:Hh*.27,z:1.15,free:true};$('code').focus();
+addEventListener('resize',size);document.fonts.ready.then(size);new ResizeObserver(()=>{if(root.scrollHeight-H!==DEEP||$('sky').offsetTop!==BASE)size()}).observe(document.querySelector('main'));
+addEventListener('scroll',()=>{if(busy<=0){busy=14;wake()}},{passive:true});document.addEventListener('visibilitychange',wake);addEventListener('focus',wake);wake();
+
+}
+</script>
+</body>
+</html>
