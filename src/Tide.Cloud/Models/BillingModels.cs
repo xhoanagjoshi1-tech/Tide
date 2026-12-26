@@ -1,0 +1,70 @@
+namespace Tide.Cloud.Models;
+
+public class UserProfile
+{
+    public string UserId { get; set; } = "";
+    public string PlanKey { get; set; } = "free";
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public bool Suspended { get; set; }
+}
+
+public class TideSubscription
+{
+    public long Id { get; set; }
+    public string UserId { get; set; } = "";
+    public string PlanKey { get; set; } = "";
+    public string BillingInterval { get; set; } = "month";
+    public string Status { get; set; } = "pending";
+    public string ProviderCustomerId { get; set; } = "";
+    public string ProviderSubscriptionId { get; set; } = "";
+    public DateTime? CurrentPeriodEndsAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class BillingWebhookEvent
+{
+    public long Id { get; set; }
+    public string ProviderEventId { get; set; } = "";
+    public string EventType { get; set; } = "";
+    public DateTime ReceivedAtUtc { get; set; } = DateTime.UtcNow;
+    public bool Processed { get; set; }
+}
+
+public class CheckoutAttempt
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string UserId { get; set; } = "";
+    public string PlanKey { get; set; } = "";
+    public string BillingInterval { get; set; } = "month";
+    public string PriceId { get; set; } = "";
+    public DateTime ExpiresAtUtc { get; set; } = DateTime.UtcNow.AddMinutes(20);
+    public bool Consumed { get; set; }
+}
+
+public class TideDevice
+{
+    public long Id { get; set; }
+    public string UserId { get; set; } = "";
+    public string DeviceId { get; set; } = "";
+    public string DeviceName { get; set; } = "";
+    public DateTime RegisteredAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime LastSeenAtUtc { get; set; } = DateTime.UtcNow;
+    public bool Revoked { get; set; }
+}
+
+public class TideOrganization
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string OwnerUserId { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class OrganizationMembership
+{
+    public long Id { get; set; }
+    public long OrganizationId { get; set; }
+    public string UserId { get; set; } = "";
+    public string Role { get; set; } = "member";
+    public DateTime JoinedAtUtc { get; set; } = DateTime.UtcNow;
+}

@@ -1,0 +1,27 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Identity.UI.Services;
+
+namespace Tide.Cloud.Pages;
+
+public class ForgotPasswordModel(UserManager<IdentityUser> users, IEmailSender emailSender) : PageModel
+{
+    [BindProperty] public InputModel Input { get; set; } = new();
+    public void OnGet() { }
+    public async Task<IActionResult> OnPostAsync()
+    {
+        if (!ModelState.IsValid) return Page();
+        var user = await users.FindByEmailAsync(Input.Email.Trim());
+        if (user is not null && await users.IsEmailConfirmedAsync(user))
+        {
+            var token = await users.GeneratePasswordResetTokenAsync(user);
+            var url = Url.Page("/ResetPassword", null, new { email = user.Email, token }, Request.Scheme)!;
+            await emailSender.SendEmailAsync(user.Email!, "Rivendos fjalëkalimin Tide", $"<p>Për të vendosur fjalëkalim të ri, hap këtë lidhje:</p><p><a href=\"{HtmlEncoder.Default.Encode(url)}\">Rivendos fjalëkalimin</a></p><p>Nëse nuk e kërkove këtë, injoroje këtë mesazh.</p>");
+        }
+        return RedirectToPage("/ForgotPasswordConfirmation");
+    }
+    public sealed class InputModel { [Required, EmailAddress] public string Email { get; set; } = ""; }
+}

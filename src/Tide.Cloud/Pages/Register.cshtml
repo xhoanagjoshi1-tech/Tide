@@ -1,0 +1,18 @@
+@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Krijo llogari";
+}
+<div class="auth-card card border-0 shadow-sm mx-auto"><div class="card-body p-4 p-md-5">
+    <p class="eyebrow">MIRË SE ERDHE NË TIDE</p><h1 class="h2">Krijo llogarinë</h1><p class="text-secondary">Do të dërgojmë lidhjen e verifikimit në emailin tënd.</p>
+    <form method="post">
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <label asp-for="Input.Email" class="form-label">Email</label><input asp-for="Input.Email" class="form-control mb-3" autocomplete="email" /><span asp-validation-for="Input.Email" class="text-danger"></span>
+        <label asp-for="Input.Password" class="form-label">Fjalëkalimi</label><input asp-for="Input.Password" class="form-control mb-3" autocomplete="new-password" /><span asp-validation-for="Input.Password" class="text-danger"></span>
+        <label asp-for="Input.ConfirmPassword" class="form-label">Përsërit fjalëkalimin</label><input asp-for="Input.ConfirmPassword" class="form-control mb-3" autocomplete="new-password" /><span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
+        <button class="btn btn-dark btn-lg w-100 mt-3">Krijo llogarinë</button>
+    </form>
+    <p class="text-secondary mt-3 mb-0">Ke llogari? <a asp-page="/Login">Hyr këtu</a>.</p>
+</div></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

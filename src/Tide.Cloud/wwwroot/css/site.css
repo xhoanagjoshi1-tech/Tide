@@ -1,0 +1,28 @@
+html {
+  font-size: 14px;
+}
+
+body { background: #f5f7f8; color: #17212b; }
+.hero { background: linear-gradient(135deg,#e5f3ef,#e9eff9); }
+.eyebrow { color:#52766d; font-size:.75rem; font-weight:700; letter-spacing:.12em; }
+.plan-card { border-radius:1rem; }
+.auth-card { max-width: 520px; border-radius:1rem; }
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
