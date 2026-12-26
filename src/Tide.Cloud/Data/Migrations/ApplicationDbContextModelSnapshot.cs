@@ -371,6 +371,9 @@ namespace Tide.Cloud.Data.Migrations
                     b.Property<DateTime?>("CurrentPeriodEndsAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("LastEventAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PlanKey")
                         .IsRequired()
                         .HasColumnType("TEXT");

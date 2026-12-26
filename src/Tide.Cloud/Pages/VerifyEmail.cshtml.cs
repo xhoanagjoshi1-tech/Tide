@@ -15,6 +15,6 @@ public class VerifyEmailModel(UserManager<IdentityUser> users) : PageModel
         if (user is null) return;
         var result = await users.ConfirmEmailAsync(user, token);
         Success = result.Succeeded;
-        Message = Success ? "Emaili u verifikua. Tani mund të hysh në llogari." : "Lidhja ka skaduar ose është përdorur. Regjistrohu sërish ose kërko një lidhje të re.";
+        Message = Success ? "Emaili u verifikua. Tani mund të hysh në llogari." : "Lidhja ka skaduar ose është përdorur. Kërko një lidhje të re.";
     }
 }

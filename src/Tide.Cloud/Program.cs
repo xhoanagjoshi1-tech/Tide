@@ -20,7 +20,12 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     options.Lockout.MaxFailedAccessAttempts = 5;
 })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>();
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddSignInManager<TideSignInManager>();
+builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/Login");
+// How long a suspended account can keep using a session that was already open.
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
+builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<PlanCatalog>();
 builder.Services.AddTransient<IEmailSender, TideEmailSender>();
 builder.Services.AddHttpClient();
@@ -82,3 +87,6 @@ static async Task SeedAdminAsync(IServiceProvider services, IConfiguration confi
     }
     if (!await users.IsInRoleAsync(user, "Admin")) await users.AddToRoleAsync(user, "Admin");
 }
+
+// Lets the test project start the site.
+public partial class Program;

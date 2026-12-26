@@ -18,6 +18,8 @@ public class TideSubscription
     public string ProviderCustomerId { get; set; } = "";
     public string ProviderSubscriptionId { get; set; } = "";
     public DateTime? CurrentPeriodEndsAtUtc { get; set; }
+    // occurred_at of the newest applied event. Paddle does not guarantee delivery order.
+    public DateTime? LastEventAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -37,7 +39,7 @@ public class CheckoutAttempt
     public string PlanKey { get; set; } = "";
     public string BillingInterval { get; set; } = "month";
     public string PriceId { get; set; } = "";
-    public DateTime ExpiresAtUtc { get; set; } = DateTime.UtcNow.AddMinutes(20);
+    public DateTime ExpiresAtUtc { get; set; } = DateTime.UtcNow.AddHours(24);
     public bool Consumed { get; set; }
 }
 

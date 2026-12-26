@@ -87,8 +87,9 @@ public static class BillingEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
         var received = new BillingWebhookEvent { ProviderEventId = eventId, EventType = eventType };
         db.BillingWebhookEvents.Add(received);
-        if ((eventType is "subscription.created" or "subscription.updated") && root.TryGetProperty("data", out var data))
-            await ApplySubscriptionEvent(data, db, plans, cancellationToken);
+        // Every subscription.* event carries the full subscription, including canceled, paused and past_due.
+        if (eventType.StartsWith("subscription.", StringComparison.Ordinal) && root.TryGetProperty("data", out var data))
+            await ApplySubscriptionEvent(data, Time(root, "occurred_at") ?? DateTime.UtcNow, db, plans, cancellationToken);
         received.Processed = true;
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
@@ -96,11 +97,12 @@ public static class BillingEndpoints
         return Results.Ok();
     }
 
-    static async Task ApplySubscriptionEvent(JsonElement data, ApplicationDbContext db, PlanCatalog plans, CancellationToken cancellationToken)
+    static async Task ApplySubscriptionEvent(JsonElement data, DateTime occurredAt, ApplicationDbContext db, PlanCatalog plans, CancellationToken cancellationToken)
     {
         var subscriptionId = Text(data, "id");
         if (string.IsNullOrWhiteSpace(subscriptionId)) return;
         var subscription = await db.Subscriptions.SingleOrDefaultAsync(x => x.ProviderSubscriptionId == subscriptionId, cancellationToken);
+        if (subscription?.LastEventAtUtc > occurredAt) return;
         var items = data.TryGetProperty("items", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().ToArray() : [];
         var priceId = items.Length > 0 && items[0].TryGetProperty("price", out var price) ? Text(price, "id") : "";
         var plan = plans.All.FirstOrDefault(p => p.MonthlyPriceId == priceId || p.YearlyPriceId == priceId);
@@ -109,7 +111,7 @@ public static class BillingEndpoints
             var attemptId = data.TryGetProperty("custom_data", out var custom) ? Text(custom, "tideCheckoutAttempt") : null;
             if (string.IsNullOrWhiteSpace(attemptId)) return;
             var attempt = await db.CheckoutAttempts.SingleOrDefaultAsync(x => x.Id == attemptId, cancellationToken);
-            if (attempt is null || attempt.Consumed || attempt.ExpiresAtUtc < DateTime.UtcNow || attempt.PriceId != priceId) return;
+            if (attempt is null || attempt.Consumed || attempt.ExpiresAtUtc < occurredAt || attempt.PriceId != priceId) return;
             subscription = new TideSubscription { UserId = attempt.UserId, PlanKey = attempt.PlanKey, BillingInterval = attempt.BillingInterval, ProviderSubscriptionId = subscriptionId };
             attempt.Consumed = true;
             db.Subscriptions.Add(subscription);
@@ -123,12 +125,20 @@ public static class BillingEndpoints
         subscription.Status = Text(data, "status") ?? "unknown";
         subscription.ProviderCustomerId = Text(data, "customer_id") ?? subscription.ProviderCustomerId;
         subscription.UpdatedAtUtc = DateTime.UtcNow;
-        if (data.TryGetProperty("current_billing_period", out var period) && DateTime.TryParse(Text(period, "ends_at"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var end))
+        subscription.LastEventAtUtc = occurredAt;
+        if (data.TryGetProperty("current_billing_period", out var period) && Time(period, "ends_at") is { } end)
             subscription.CurrentPeriodEndsAtUtc = end;
         var profile = await db.UserProfiles.FindAsync([subscription.UserId], cancellationToken);
         if (profile is null) { profile = new UserProfile { UserId = subscription.UserId }; db.UserProfiles.Add(profile); }
-        profile.PlanKey = subscription.Status is "active" or "trialing" ? subscription.PlanKey : "free";
+        if (subscription.Status is "active" or "trialing") { profile.PlanKey = subscription.PlanKey; return; }
+        // Ending one subscription must not remove a plan the customer still pays for through another.
+        profile.PlanKey = await db.Subscriptions
+            .Where(x => x.UserId == subscription.UserId && x.Id != subscription.Id && (x.Status == "active" || x.Status == "trialing"))
+            .OrderByDescending(x => x.UpdatedAtUtc).Select(x => x.PlanKey).FirstOrDefaultAsync(cancellationToken) ?? "free";
     }
+
+    static DateTime? Time(JsonElement element, string name) =>
+        DateTime.TryParse(Text(element, name), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var value) ? value : null;
 
     static string? Text(JsonElement element, string name) => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
