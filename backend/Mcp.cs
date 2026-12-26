@@ -11,15 +11,22 @@ static class Mcp
         using var input = new StreamReader(Console.OpenStandardInput(), utf8);
         using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true };
         while (input.ReadLine() is { } line)
+            if (Handle(store, line) is { } reply) output.WriteLine(reply);
+    }
+
+    // Returns the reply line, or null for notifications and unreadable input.
+    // A bad message must never end the server: the client would lose Tide for the whole session.
+    internal static string? Handle(Store store, string line)
+    {
+        JsonNode? id = null;
+        try
         {
-            JsonNode? msg;
-            try { msg = JsonNode.Parse(line); } catch { continue; }
-            var id = msg?["id"];
-            if (id is null) continue;
-            var method = (string?)msg?["method"];
-            object? result = method switch
+            if (JsonNode.Parse(line) is not JsonObject msg) return null;
+            id = msg["id"];
+            if (id is null) return null;
+            object? result = Text(msg["method"]) switch
             {
-                "initialize" => new { protocolVersion = (string?)msg?["params"]?["protocolVersion"] ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = "0.2.2" } },
+                "initialize" => new { protocolVersion = Text((msg["params"] as JsonObject)?["protocolVersion"]) ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = "0.2.2" } },
                 "ping" => new { },
                 "tools/list" => new { tools = new object[] {
                     Tool("search_memory", "Kërkon në kapjet e arkivit Tide.", new { query = new { type="string", description="Fjalët për kërkim" }, since = new { type="string", description="Data fillestare yyyy-MM-dd" } }, new[]{"query"}),
@@ -30,31 +37,45 @@ static class Mcp
                     Tool("summarize_period", "Krijon përmbledhje ditore ose javore nga kapjet lokale.", new { level = new { type="string" }, period = new { type="string" } }, new[]{"level","period"}),
                     Tool("activity_report", "Raporton kohën e gjurmuar sipas aplikacionit.", new { from = new { type="string" }, to = new { type="string" } }, new[]{"from","to"})
                 } },
-                "tools/call" => Call(store, msg!),
+                "tools/call" => Call(store, msg["params"] as JsonObject),
                 _ => null
             };
-            output.WriteLine(result is null
+            return result is null
                 ? JsonSerializer.Serialize(new { jsonrpc="2.0", id, error=new { code=-32601, message="Method not found" } })
-                : JsonSerializer.Serialize(new { jsonrpc="2.0", id, result }));
+                : JsonSerializer.Serialize(new { jsonrpc="2.0", id, result });
+        }
+        catch (Exception e)
+        {
+            return id is null ? null : JsonSerializer.Serialize(new { jsonrpc="2.0", id, error=new { code=-32603, message=e.Message } });
         }
     }
 
+    // Models often send a number where the schema asks for a string, for example a snapshot ID.
+    static string? Text(JsonNode? node) => node is JsonValue ? node.ToString() : null;
+
     static object Tool(string name, string description, object properties, string[] required) => new { name, description, inputSchema = new { type="object", properties, required } };
 
-    static object Call(Store store, JsonNode msg)
+    static object Call(Store store, JsonObject? call)
     {
-        var a = msg["params"]?["arguments"];
-        var text = (string?)msg["params"]?["name"] switch
+        var args = call?["arguments"] as JsonObject;
+        string Arg(string name, string fallback = "") => Text(args?[name]) ?? fallback;
+        static string Day(int offset = 0) => DateTime.Today.AddDays(offset).ToString("yyyy-MM-dd");
+        try
         {
-            "search_memory" => store.Search((string?)a?["query"] ?? "", (string?)a?["since"] ?? ""),
-            "open_snapshot" => store.Open((string?)a?["id"] ?? ""),
-            "list_entities" => store.Entities((string?)a?["query"] ?? ""),
-            "get_entity" => store.Entity((string?)a?["name"] ?? ""),
-            "save_entity" => store.SaveEntity((string?)a?["name"] ?? "", (string?)a?["kind"] ?? "topic", (string?)a?["summary"] ?? ""),
-            "summarize_period" => store.Summarize((string?)a?["level"] ?? "day", (string?)a?["period"] ?? DateTime.Today.ToString("yyyy-MM-dd")),
-            "activity_report" => store.TimeReport((string?)a?["from"] ?? DateTime.Today.ToString("yyyy-MM-dd"), (string?)a?["to"] ?? DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")),
-            _ => "Mjet i panjohur."
-        };
-        return new { content = new[] { new { type="text", text } } };
+            return Text(call?["name"]) switch
+            {
+                "search_memory" => Reply(store.Search(Arg("query"), Arg("since"))),
+                "open_snapshot" => Reply(store.Open(Arg("id"))),
+                "list_entities" => Reply(store.Entities(Arg("query"))),
+                "get_entity" => Reply(store.Entity(Arg("name"))),
+                "save_entity" => Reply(store.SaveEntity(Arg("name"), Arg("kind", "topic"), Arg("summary"))),
+                "summarize_period" => Reply(store.Summarize(Arg("level", "day"), Arg("period", Day()))),
+                "activity_report" => Reply(store.TimeReport(Arg("from", Day()), Arg("to", Day(1)))),
+                _ => Reply("Mjet i panjohur.", isError: true)
+            };
+        }
+        catch (Exception e) { return Reply($"Mjeti dështoi: {e.Message}", isError: true); }
     }
+
+    static object Reply(string text, bool isError = false) => new { content = new[] { new { type="text", text } }, isError };
 }

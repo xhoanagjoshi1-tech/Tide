@@ -12,6 +12,8 @@ static class LocalApi
     static readonly string Root = Store.DataDirectory;
     static readonly string TokenPath = Path.Combine(Root, "api-token");
     static readonly string PortPath = Path.Combine(Root, "effective-port");
+    // The dashboard reads camelCase names; records such as EntityInfo would otherwise be sent as PascalCase.
+    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static async Task Run(CancellationTokenSource shutdown, bool openPanel = false)
     {
@@ -177,6 +179,7 @@ static class LocalApi
                 "/snapshots" => new { snapshots=(q["ids"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(store.Open).ToArray() },
                 "/wiki/search" => new { query=q["q"] ?? "", results=store.Entities(q["q"] ?? "") },
                 "/wiki/entities" => new { entities=store.ListEntities(q["q"] ?? "") },
+                "/wiki/page" when q["name"] is { Length: > 0 } name => new { name, page=store.Entity(name) },
                 "/wiki/page" => new { name=q["slug"] ?? "", page=store.Entity((q["slug"] ?? "").Replace('-', ' ')) },
                 "/chronicle" => new { level=q["level"] ?? "day", period=q["period"] ?? DateTime.Today.ToString("yyyy-MM-dd"), summary=store.Summarize(q["level"] ?? "day", q["period"] ?? DateTime.Today.ToString("yyyy-MM-dd")) },
                 "/time/report" => new { report=store.TimeReport(q["from"] ?? DateTime.Today.ToString("yyyy-MM-dd"), q["to"] ?? DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")) },
@@ -192,7 +195,7 @@ static class LocalApi
     static async Task Write(HttpListenerResponse response, object value)
     {
         response.ContentType = "application/json; charset=utf-8";
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value, Json);
         response.ContentLength64 = bytes.Length;
         await response.OutputStream.WriteAsync(bytes);
         response.Close();

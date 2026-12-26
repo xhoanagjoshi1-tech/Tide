@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 static class Tray
 {
-    static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide");
+    static readonly string Root = Store.DataDirectory;
 
     public static void Run()
     {

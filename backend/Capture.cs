@@ -7,8 +7,7 @@ static class Capture
 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 
-    static readonly string AppsFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide", "apps.txt");
+    static readonly string AppsFile = Path.Combine(Store.DataDirectory, "apps.txt");
     static readonly string[] SkipTitles = { "incognito", "inprivate", "private browsing", "password" };
 
     public static (string App, string Title, string Text)? Read()

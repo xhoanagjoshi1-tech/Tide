@@ -59,6 +59,7 @@ Tide can use an Ollama model on the same computer. Set `TIDE_OLLAMA_MODEL` to an
 
 ```powershell
 dotnet build Tide.sln
+dotnet test Tide.sln
 dotnet publish backend/Tide.csproj -p:PublishProfile=win-x64
 ```
 
@@ -85,7 +86,7 @@ intervals; slow Accessibility requests can take longer. Accessibility support va
 include offscreen content and private window detection depends on titles.
 Only select apps whose contents you are comfortable archiving.
 Data lives in `~/Library/Application Support/Tide` by default.
-Set `TIDE_DATA_DIR` to a separate directory for isolated macOS tests.
+Set `TIDE_DATA_DIR` to a separate directory for isolated tests on either platform.
 
 
 To start the developer build on either platform run

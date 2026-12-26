@@ -9,15 +9,17 @@ using Microsoft.Data.Sqlite;
 
 partial class Store : IDisposable
 {
-    public static readonly string DataDirectory = OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("TIDE_DATA_DIR") is { Length: > 0 } path
+    const int SummaryLines = 100;
+
+    public static readonly string DataDirectory = Environment.GetEnvironmentVariable("TIDE_DATA_DIR") is { Length: > 0 } path
         ? Path.GetFullPath(path)
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tide");
 
     readonly SqliteConnection db;
 
-    public Store()
+    public Store(string? directory = null)
     {
-        var dir = Store.DataDirectory;
+        var dir = directory ?? DataDirectory;
         if (OperatingSystem.IsMacOS())
             Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         else
@@ -181,7 +183,7 @@ partial class Store : IDisposable
 
     public string Entity(string name)
     {
-        using var r = Run("SELECT s.captured_at,s.app,s.title,s.body FROM snapshots s JOIN snapshot_entities se ON se.snapshot_id=s.id JOIN entities e ON e.id=se.entity_id WHERE e.name LIKE $p0 ORDER BY s.captured_at DESC LIMIT 10", name).ExecuteReader();
+        using var r = Run("SELECT s.captured_at,s.app,s.title,s.body FROM snapshots s JOIN snapshot_entities se ON se.snapshot_id=s.id JOIN entities e ON e.id=se.entity_id WHERE e.name = $p0 ORDER BY s.captured_at DESC LIMIT 10", name).ExecuteReader();
         var rows = new List<string>(); while (r.Read()) rows.Add($"{r.GetString(0)} | {r.GetString(1)} | {r.GetString(2)}\n{r.GetString(3)[..Math.Min(450, r.GetString(3).Length)]}");
         return rows.Count == 0 ? "Nuk u gjet aktivitet për entitetin." : string.Join("\n\n", rows);
     }
@@ -194,13 +196,19 @@ partial class Store : IDisposable
         else { if (!Regex.IsMatch(period, @"^\d{4}-W\d{2}$") || !int.TryParse(period[6..], out var wk)) return "Përdor formatin yyyy-Www."; var jan4 = new DateTime(int.Parse(period[..4]), 1, 4); var start = jan4.AddDays(-(int)(jan4.DayOfWeek == DayOfWeek.Sunday ? 6 : jan4.DayOfWeek - DayOfWeek.Monday)).AddDays((wk - 1) * 7); from = start.ToString("yyyy-MM-dd"); to = start.AddDays(7).ToString("yyyy-MM-dd"); }
         using var r = Run("SELECT app,title,substr(body,1,260),captured_at FROM snapshots WHERE captured_at >= $p0 AND captured_at < $p1 ORDER BY captured_at", from, to).ExecuteReader();
         var lines = new List<string>(); var apps = new Dictionary<string,int>();
-        while (r.Read()) { apps[r.GetString(0)] = apps.GetValueOrDefault(r.GetString(0)) + 1; var line = $"{r.GetString(3)} — {r.GetString(0)}: {r.GetString(1)}. {Regex.Replace(r.GetString(2), @"\s+", " ")}"; if (lines.Count < 100) lines.Add(line); }
+        while (r.Read()) { apps[r.GetString(0)] = apps.GetValueOrDefault(r.GetString(0)) + 1; var line = $"{r.GetString(3)} — {r.GetString(0)}: {r.GetString(1)}. {Regex.Replace(r.GetString(2), @"\s+", " ")}"; lines.Add(line); }
         if (lines.Count == 0) return "Nuk ka kapje për këtë periudhë.";
-        var facts = $"Përmbledhje {level} {period}\nKapje: {lines.Count}\nAplikacione: {string.Join(", ", apps.OrderByDescending(x => x.Value).Select(x => $"{x.Key} ({x.Value})"))}\n\n" + string.Join("\n", lines);
+        var shown = Spread(lines, SummaryLines);
+        var note = shown.Count < lines.Count ? $"\nShfaqen {shown.Count} kapje të shpërndara në gjithë periudhën." : "";
+        var facts = $"Përmbledhje {level} {period}\nKapje: {lines.Count}\nAplikacione: {string.Join(", ", apps.OrderByDescending(x => x.Value).Select(x => $"{x.Key} ({x.Value})"))}{note}\n\n" + string.Join("\n", shown);
         var summary = LocalSummary(facts) ?? facts;
         Run("INSERT INTO summaries VALUES($p0,$p1,$p2,$p3) ON CONFLICT(level,period) DO UPDATE SET text=excluded.text,generated_at=excluded.generated_at", level, period, summary, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")).ExecuteNonQuery();
         return summary;
     }
+
+    // Picks evenly spaced items, always keeping the first and last, so a long period is covered end to end.
+    internal static List<T> Spread<T>(List<T> items, int max) => items.Count <= max ? items
+        : Enumerable.Range(0, max).Select(i => items[(int)((long)i * (items.Count - 1) / (max - 1))]).ToList();
 
     static string? LocalSummary(string facts)
     {
