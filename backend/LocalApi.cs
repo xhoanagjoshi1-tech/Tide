@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -28,14 +29,16 @@ static class LocalApi
         var ports = Enumerable.Range(3333, 68).ToList();
         if (File.Exists(PortPath) && int.TryParse(File.ReadAllText(PortPath), out var last) && ports.Remove(last)) ports.Insert(0, last);
         var (listener, port) = Listen(ports);
-        var auth = new DashboardAuth(port);
+        var account = new Account();
+        var auth = new DashboardAuth(port, account);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         File.WriteAllText(TokenPath, token, new UTF8Encoding(false));
         File.WriteAllText(PortPath, port.ToString(), new UTF8Encoding(false));
         Console.WriteLine($"Tide API dhe paneli lokal: http://127.0.0.1:{port}/");
         using var held = running ?? Daemon.Hold();
         _ = Task.Factory.StartNew(() => Meaning.ReadArchive(shutdown.Token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        if (openPanel) DesktopPanel.Open();
+        _ = Task.Run(() => account.KeepReporting(shutdown.Token));
+        if (openPanel) DesktopPanel.Open(port, auth.Ticket());
         var requests = new List<Task>();
         while (!shutdown.IsCancellationRequested)
         {
@@ -75,7 +78,7 @@ static class LocalApi
             if (req.UserHostName != $"127.0.0.1:{port}" && req.UserHostName != $"localhost:{port}")
             { res.StatusCode = 403; await Write(res, new { error = "unknown_host" }); return; }
             var q = req.QueryString; var path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
-            var asset = path is "" or "/auth/return/google" or "/auth/return/microsoft" ? "index.html" : path[1..];
+            var asset = path is "" or "/auth/return/tide" ? "index.html" : path[1..];
             // Dashboard files are the only public paths with an extension.
             if (Regex.IsMatch(asset, @"^[A-Za-z-]+\.(html|css|js|svg|woff2|txt)$") &&
                 Assembly.GetExecutingAssembly().GetManifestResourceStream("Tide.UI." + asset) is { } page)
@@ -97,13 +100,18 @@ static class LocalApi
                 object resultAuth;
                 try { resultAuth = await auth.Handle(req, path, key); }
                 catch (UnauthorizedAccessException) { res.StatusCode=401; resultAuth=new { error="unauthorized" }; }
+                catch (RefusedException e) { res.StatusCode=409; resultAuth=new { error=e.Message }; }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+                { res.StatusCode=502; resultAuth=new { error="Nuk u lidhëm me faqen e Tide. Kontrollo internetin dhe provo sërish." }; }
                 catch (Exception) { res.StatusCode=400; resultAuth=new { error="auth_failed" }; }
                 await Write(res, resultAuth);
                 return;
             }
             if (!auth.Valid(key) && !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(token)))
             { res.StatusCode = 401; await Write(res, new { error = "unauthorized" }); return; }
+            if (path == "/ticket" && req.HttpMethod == "POST") { await Write(res, new { ticket=auth.Ticket() }); return; }
             using var store = new Store();
+            if (path == "/find") store.CountSearch();
             if (path == "/setup/apps" && req.HttpMethod == "GET")
             {
 #if !WINDOWS

@@ -36,6 +36,7 @@ tide entity <emër>
 tide summarize day <yyyy-MM-dd>
 tide summarize week <yyyy-Www>
 tide time [nga yyyy-MM-dd] [deri yyyy-MM-dd]
+tide panel
 tide mcp
 tide wipe
 ```
@@ -48,7 +49,7 @@ tide wipe
 
 API-ja përgjigjet vetëm kur kërkesa vjen me adresën `127.0.0.1` ose `localhost` dhe portën e saj. Kërkesat trajtohen njëkohësisht, ndaj një fshirje e madhe nuk i ndal të tjerat.
 
-Paneli lokal hapet te adresa që shfaq `tide daemon` (zakonisht `http://127.0.0.1:3333/`). Për lidhjen me Google ose Microsoft ndiq [udhëzimet e hyrjes](README.md#dashboard-access). Pas hyrjes paneli tregon ditën e sotme, detyrat, kujtimet e çdo dite, temat që përshkruan vetë, kohën në programe, kërkimin dhe cilësimet ([si është ndërtuar](README.md#the-dashboard)). Një kujtim bashkon të gjitha kapjet e së njëjtës dritare gjatë një dite.
+Panelin e hap vetë Tide, nga ikona pranë orës ose me `tide panel`, me një biletë që vlen një herë (`/ticket`, `/auth/open`). Adresa e shkruar me dorë nuk mjafton. Kur Tide njeh adresën e një portali, personi hyn më parë me llogari ([si punon](README.md#accounts-and-dashboard-access)). Pas hyrjes paneli tregon ditën e sotme, detyrat, kujtimet e çdo dite, temat që përshkruan vetë, kohën në programe, kërkimin dhe cilësimet ([si është ndërtuar](README.md#the-dashboard)). Një kujtim bashkon të gjitha kapjet e së njëjtës dritare gjatë një dite.
 
 Serveri `tide mcp` përdor JSON-RPC përmes stdin/stdout. Ekspozon `search_memory`, `open_snapshot`, `list_entities`, `get_entity`, `save_entity`, `summarize_period` dhe `activity_report`.
 

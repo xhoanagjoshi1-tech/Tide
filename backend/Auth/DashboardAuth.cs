@@ -2,171 +2,109 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
+// Who may open the dashboard. Tide itself opens it with a one-time ticket, which only programs of this
+// person can ask for. Where Tide has accounts, the person must also be signed in on this computer.
 sealed class DashboardAuth
 {
-    record Account(string Provider, string ClientId, string Secret, string Subject);
-    record Attempt(Account Client, string Proof, string Verifier, DateTime Expires);
-    static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 65536 };
+    record Attempt(string Session, string Verifier, DateTime Expires);
     readonly Dictionary<string, Attempt> attempts = new();
-    // Every request checks its session, also while someone signs in.
+    readonly ConcurrentDictionary<string, DateTime> tickets = new();
+    // Hashes of the keys. They are kept in a file, so that an update does not close a page that is open.
     readonly ConcurrentDictionary<string, DateTime> sessions = new();
     readonly SemaphoreSlim gate = new(1);
-    readonly string accountPath = Path.Combine(Store.DataDirectory, "account.json");
-    readonly string setupPath = Path.Combine(Store.DataDirectory, "setup-code.txt");
+    readonly string sessionsPath = Path.Combine(Store.DataDirectory, "sessions.json");
     readonly string origin;
-    Account? owner;
-    string? setup;
+    readonly int port;
+    readonly Account account;
 
-    public DashboardAuth(int port)
+    public DashboardAuth(int port, Account account)
     {
+        (this.port, this.account) = (port, account);
         origin = $"http://127.0.0.1:{port}";
-        if (File.Exists(accountPath))
-            owner = JsonSerializer.Deserialize<Account>(File.ReadAllText(accountPath)) ?? throw new InvalidDataException();
-        else setup = LoadSetupCode();
+        try { if (File.Exists(sessionsPath)) sessions = new(JsonSerializer.Deserialize<Dictionary<string, DateTime>>(File.ReadAllText(sessionsPath)) ?? []); }
+        catch (JsonException) { }
+        File.Delete(Path.Combine(Store.DataDirectory, "setup-code.txt")); // Earlier versions asked for a code from this file.
     }
 
-    static string RandomKey() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-    static void WritePrivate(string path, string value, bool overwrite = true)
+    static string RandomKey() => Encode(RandomNumberGenerator.GetBytes(32));
+    static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    static string Hash(string key) => Encode(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+
+    public string Ticket()
     {
-        var temp = path + "." + RandomKey();
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var writer = new StreamWriter(new FileStream(temp, options))) writer.Write(value);
-        try { File.Move(temp, path, overwrite); }
-        finally { File.Delete(temp); }
+        var now = DateTime.UtcNow;
+        foreach (var old in tickets.Where(x => x.Value < now)) tickets.TryRemove(old.Key, out _);
+        var ticket = RandomKey();
+        tickets[ticket] = now.AddMinutes(2);
+        return ticket;
     }
 
-    string LoadSetupCode()
-    {
-        if (!File.Exists(setupPath))
-        {
-            var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
-            try { WritePrivate(setupPath, code, overwrite: false); }
-            catch (IOException) when (File.Exists(setupPath)) { /* Another instance created it. */ }
-        }
-        var existing = File.ReadAllText(setupPath).Trim().ToUpperInvariant();
-        if (existing.Length != 24 || !existing.All(Uri.IsHexDigit))
-            throw new InvalidDataException("Kodi në setup-code.txt nuk është i vlefshëm. Skedari nuk u ndryshua.");
-        return existing;
-    }
+    // Opened by Tide on this computer, but perhaps not signed in yet.
+    bool Known(string session) => sessions.TryGetValue(Hash(session), out var expiry) && expiry > DateTime.UtcNow;
+    public bool Valid(string session) => account.Open && Known(session);
 
-    public bool Valid(string key) => sessions.TryGetValue(key, out var expiry) && expiry > DateTime.UtcNow;
-
-    string Issue()
+    string Begin()
     {
         var key = RandomKey();
-        sessions[key] = DateTime.UtcNow.AddHours(8);
+        sessions[Hash(key)] = DateTime.UtcNow.AddDays(30);
+        foreach (var old in sessions.OrderByDescending(x => x.Value).Skip(50).Concat(sessions.Where(x => x.Value < DateTime.UtcNow)).ToArray()) sessions.TryRemove(old.Key, out _);
+        PrivateFile.Write(sessionsPath, JsonSerializer.Serialize(sessions));
         return key;
     }
 
-    string Callback(string provider) => origin + "/auth/return/" + provider;
-    static string Encode(string input) => Uri.EscapeDataString(input);
-    const string Microsoft = "https://login.microsoftonline.com/common/oauth2/v2.0/";
-
-    // One at a time, so that two sign-ins cannot both become the first owner.
-    public async Task<object> Handle(HttpListenerRequest request, string route, string session)
+    object Status(string session)
     {
-        await gate.WaitAsync();
-        try { return await Answer(request, route, session); }
-        finally { gate.Release(); }
+        var known = Known(session);
+        return new
+        {
+            known, signedIn = Valid(session), accounts = account.Portal != null, mac = OperatingSystem.IsMacOS(),
+            email = known ? account.Linked?.Email : null, counts = account.Linked?.CountsFrom != null,
+            page = account.Portal == null ? null : new Uri(account.Portal, "/Account").ToString()
+        };
     }
 
-    async Task<object> Answer(HttpListenerRequest request, string route, string session)
+    public async Task<object> Handle(HttpListenerRequest request, string route, string session)
     {
-        var now = DateTime.UtcNow;
-        foreach (var key in sessions.Keys.Where(k => !Valid(k)).ToArray()) sessions.TryRemove(key, out _);
-        foreach (var key in attempts.Keys.Where(k => attempts[k].Expires <= now).ToArray()) attempts.Remove(key);
-        if (route == "/auth/status" && request.HttpMethod == "GET")
-            return new { signedIn = Valid(session), provider = owner?.Provider, mac = OperatingSystem.IsMacOS(),
-                microsoftRedirect = Callback("microsoft") };
-
+        if (route == "/auth/status" && request.HttpMethod == "GET") return Status(session);
         if (request.HttpMethod != "POST" || request.Headers["Origin"] != origin ||
             request.ContentType != "application/json" || request.ContentLength64 is < 0 or > 16384)
             throw new UnauthorizedAccessException();
         using var body = await JsonDocument.ParseAsync(request.InputStream);
-        string Field(string key) => body.RootElement.TryGetProperty(key, out var value) ? value.GetString() ?? "" : "";
-        switch (route)
+        string Text(string key) => body.RootElement.TryGetProperty(key, out var value) ? value.GetString() ?? "" : "";
+        bool Flag(string key) => body.RootElement.TryGetProperty(key, out var value) && value.GetBoolean();
+        await gate.WaitAsync();
+        try
         {
-            case "/auth/logout":
-                sessions.TryRemove(session, out _);
-                return new { ok = true };
-            case "/auth/setup" when owner == null && setup != null:
-                if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(setup), Encoding.UTF8.GetBytes(Field("code"))))
-                    throw new UnauthorizedAccessException();
-                return new { session = Issue() };
-            case "/auth/start":
-                var client = owner;
-                if (client == null)
-                {
-                    if (!Valid(session)) throw new UnauthorizedAccessException();
-                    client = new Account(Field("provider"), Field("clientId"), Field("secret"), "");
-                    if (client.Provider == "google")
-                    {
-                        if (!client.ClientId.EndsWith(".apps.googleusercontent.com", StringComparison.Ordinal) ||
-                            string.IsNullOrWhiteSpace(client.Secret)) throw new InvalidDataException();
-                    }
-                    else if (client.Provider != "microsoft" || !Guid.TryParse(client.ClientId, out _))
-                        throw new InvalidDataException();
-                }
-                if (attempts.Count >= 64) throw new InvalidOperationException();
-                var state = RandomKey();
-                var verifier = RandomKey();
-                var proof = RandomKey();
-                var challenge = Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))
-                    .TrimEnd('=').Replace('+','-').Replace('/','_');
-                attempts[state] = new(client, proof, verifier, now.AddMinutes(10));
-                var endpoint = client.Provider == "google" ? "https://accounts.google.com/o/oauth2/v2/auth" : Microsoft + "authorize";
-                var url = endpoint + "?response_type=code&scope=openid%20profile&prompt=select_account&client_id=" +
-                    Encode(client.ClientId) + "&redirect_uri=" + Encode(Callback(client.Provider)) +
-                    "&state=" + state + "&code_challenge_method=S256&code_challenge=" + challenge;
-                return new { url, proof };
-            case "/auth/finish":
-                if (!attempts.Remove(Field("state"), out var attempt) || Field("proof") != attempt.Proof ||
-                    Field("provider") != attempt.Client.Provider || Field("code").Length == 0 ||
-                    (owner == null && !Valid(session)) || (owner != null && owner != attempt.Client))
-                    throw new UnauthorizedAccessException();
-                var subject = await Identify(attempt, Field("code"));
-                if (owner == null)
-                {
-                    var account = attempt.Client with { Subject = subject };
-                    WritePrivate(accountPath, JsonSerializer.Serialize(account));
-                    owner = account;
-                    setup = null;
-                    sessions.Clear();
-                    attempts.Clear();
-                }
-                else if (owner.Subject != subject) throw new UnauthorizedAccessException();
-                return new { session = Issue() };
-            default: throw new UnauthorizedAccessException();
+            if (route == "/auth/open")
+                return tickets.TryRemove(Text("ticket"), out var expiry) && expiry > DateTime.UtcNow ? new { session = Begin() } : throw new UnauthorizedAccessException();
+            if (!Known(session)) throw new UnauthorizedAccessException();
+            switch (route)
+            {
+                case "/auth/start" when account.Portal != null: return new { url = Start(session, Flag("isNew")) };
+                case "/auth/finish" when attempts.Remove(Text("state"), out var attempt) && attempt.Session == session && attempt.Expires > DateTime.UtcNow:
+                    await account.Connect(Text("code"), attempt.Verifier);
+                    return Status(session);
+                case "/auth/logout" when Valid(session): account.SignOut(Flag("forget")); return Status(session);
+                case "/auth/counts" when Valid(session): account.Count(Flag("on")); return Status(session);
+                default: throw new UnauthorizedAccessException();
+            }
         }
+        finally { gate.Release(); }
     }
 
-    async Task<string> Identify(Attempt attempt, string code)
+    // The portal sends its answer to this address with the same state, and its code opens only with the verifier.
+    string Start(string session, bool isNew)
     {
-        var client = attempt.Client;
-        var google = client.Provider == "google";
-        var form = new Dictionary<string,string> {
-            ["client_id"] = client.ClientId, ["code"] = code, ["grant_type"] = "authorization_code",
-            ["redirect_uri"] = Callback(client.Provider), ["code_verifier"] = attempt.Verifier
-        };
-        if (google) form["client_secret"] = client.Secret;
-        using var response = await Http.PostAsync(google ? "https://oauth2.googleapis.com/token" : Microsoft + "token",
-            new FormUrlEncodedContent(form));
-        response.EnsureSuccessStatusCode();
-        using var tokens = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        using var request = new HttpRequestMessage(HttpMethod.Get, google
-            ? "https://openidconnect.googleapis.com/v1/userinfo" : "https://graph.microsoft.com/oidc/userinfo");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.RootElement.GetProperty("access_token").GetString());
-        using var identity = await Http.SendAsync(request);
-        identity.EnsureSuccessStatusCode();
-        using var profile = JsonDocument.Parse(await identity.Content.ReadAsStringAsync());
-        var subject = profile.RootElement.GetProperty("sub").GetString();
-        return !string.IsNullOrWhiteSpace(subject) ? subject : throw new UnauthorizedAccessException();
+        foreach (var old in attempts.Where(x => x.Value.Expires < DateTime.UtcNow).ToArray()) attempts.Remove(old.Key);
+        if (attempts.Count >= 64) throw new InvalidOperationException();
+        string state = RandomKey(), verifier = RandomKey();
+        // Long enough to register and to find the email with the link.
+        attempts[state] = new(session, verifier, DateTime.UtcNow.AddHours(2));
+        var connect = $"/Connect?port={port}&state={state}&challenge={Hash(verifier)}&device={Uri.EscapeDataString(Environment.MachineName)}";
+        return new Uri(account.Portal!, isNew ? "/Register?ReturnUrl=" + Uri.EscapeDataString(connect) : connect).ToString();
     }
 }

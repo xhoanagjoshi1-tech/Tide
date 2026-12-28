@@ -8,12 +8,13 @@ Tide is a local-first activity archive for Windows and macOS. It captures visibl
   `app.js` starts it, `sea.js` draws the sky, sea and sun, `touch.js` answers every touch, and
   `day.js`, `memories.js`, `settings.js` and `auth.js` hold the parts a person uses. The font and
   the icon are served by Tide, so the dashboard works without an internet connection.
+- `src/Tide.Cloud/` is the website with the accounts, the plans and the founders' dashboard. See [platform.md](platform.md).
 - `prototip/` is a standalone preview of the design with sample data.
-- `backend/` contains the .NET 10 API, authentication, SQLite store, platform capture helpers and Windows packaging.
+- `backend/` contains the .NET 10 API, dashboard access, SQLite store, platform capture helpers and Windows packaging.
   `backend/Search/` holds the search: words, passages, the language model and how the results are ordered.
 
 The build embeds the frontend in the executable. Rebuild after changing either folder.
-There is no separate web server or Node.js dependency.
+The program needs no separate web server and no Node.js.
 
 ## The dashboard
 
@@ -27,40 +28,22 @@ The dashboard is one vertical world. Today is the surface of the sea, older memo
 
 Entities found automatically, weekly summaries and reports for any range of dates are available through the command line and MCP.
 
-## Dashboard access
+## Accounts and dashboard access
 
-Open the local URL printed by Tide. On first use enter the local code from
-`setup-code.txt` in the data directory. On macOS use Finder → Go → Go to Folder
-and enter `~/Library/Application Support/Tide`. On Windows enter
-`%LOCALAPPDATA%\Tide` in Explorer. The code stays unchanged across logins and
-restarts. Linking an account disables code login without removing the file. Keep this file private.
+Tide opens the dashboard itself, from the icon near the clock or with `tide panel`. It passes the page a one-time ticket, so an address typed by hand, another web page or another user of the computer gets nothing. The page stays signed in for 30 days, also across an update.
 
-Under **Cilësimet**, **Llogaria** choose one provider for this device.
+When Tide knows the address of an account portal, it asks the person to create an account or sign in there first, with Google or with an email and password. The portal asks once more before it connects the computer, and the answer returns only to the Tide that started the sign-in (a one-time code with PKCE). After that the dashboard also opens without internet. Recording, the command line and MCP do not depend on the account.
 
-- [Google Cloud](https://console.cloud.google.com/auth/clients) — select a project,
-  configure the OAuth audience and add yourself as a test user if applicable.
-  Create an OAuth client of type **Desktop app**. Download its JSON and select
-  it in Tide. Never commit the JSON.
-- [Microsoft Entra](https://entra.microsoft.com/) — register a public mobile and
-  desktop app supporting organizational and personal Microsoft accounts. Set
-  the public client redirect to the exact loopback address displayed in Tide,
-  usually `http://127.0.0.1:3333/auth/return/microsoft`. For HTTP with an IP
-  literal use the [application manifest](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url#prefer-127001-over-localhost).
-  Register any other ports you use. Enter the Application (client) ID in Tide.
+The address is empty for now, so Tide works without accounts. To use one, set `TIDE_PORTAL` before starting Tide, or build with `-p:TidePortal=https://…`. Only `https` is accepted, except for an address on the same computer.
 
-After successful authorization the provider and account identifier are bound
-to this archive. The local setup code stops working. OAuth uses code flow
-with PKCE. The local account file includes desktop client configuration.
-Provider access tokens are used in memory for UserInfo. Tide sends no archive
-content to the identity provider. Each tab's session expires after eight hours
-or a server restart. Signing out ends dashboard access and leaves capture
-settings unchanged. Authentication protects the dashboard. Local CLI, MCP,
-database files and the native API token still rely on OS account permissions.
+The archive belongs to the first account that signs in. **Dil** keeps that link and **Ndrysho llogarinë** removes it. Both are under **Cilësimet**, **Llogaria**. The link and the key of this computer are in `account.json` in the archive folder.
+
+**What the portal receives.** Once an hour Tide sends, for each day since the person signed in, the minutes of recorded activity and the number of searches, together with the version of Tide. It never sends texts, titles, addresses, search words or names of programs. The switch **Dërgo numrat e përdorimit** stops it, and days that pass while it is off are not sent later.
 
 ## Install on Windows
 
 1. Run `TideDesktop-win-Setup.exe`. It installs Tide for the current user, without administrator access, and opens the dashboard. Tide is not signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
-2. Sign in, press **Zgjidh programet** and switch on the programs Tide may read, then press **Nis regjistrimin**.
+2. If Tide asks for an account, create one or sign in. Press **Zgjidh programet** and switch on the programs Tide may read, then press **Nis regjistrimin**.
 3. The Tide icon near the Windows clock starts and stops recording, opens the dashboard and stops Tide.
 
 Tide starts together with Windows and updates itself. Both can be switched off under **Cilësimet**, **Programi**. It asks GitHub for a new version a minute after it starts and then every six hours, and downloads it. The new version takes over the next time Tide starts, or at once with **Rinis dhe kalo në…**. GitHub sees the address of the computer and the version that asks, and nothing from the archive. An update also ends the copy of Tide that Claude uses, so restart Claude afterwards.
@@ -106,6 +89,8 @@ backend/packaging/release.ps1
 `release.ps1` builds the installer and the update files in `artifacts/release` with [Velopack](https://docs.velopack.io) and publishes nothing. The version is in `backend/Tide.csproj`. To publish, raise the version, run the script and add every file from `artifacts/release` to a GitHub release named after it. Installed copies find it on their own. Keep the earlier files in the folder, so the script can also build the small update that contains only the changes.
 
 To try an update before publishing it, set `TIDE_UPDATES` to a folder or a web address with these files before starting an installed Tide.
+
+To try the sign-in, start the portal with `dotnet run --project src/Tide.Cloud --launch-profile http`. In a second window set `$env:TIDE_PORTAL = "http://localhost:5170"` and, to leave your own archive alone, `$env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"`. Then run `dotnet run --project backend/Tide.csproj -- desktop`. The link that confirms the email appears in the window of the portal.
 
 See [the project plan](plan.md) for commands, configuration, API routes, and current limitations.
 

@@ -64,7 +64,7 @@ static class Mcp
         {
             return Text(call?["name"]) switch
             {
-                "search_memory" => Reply(Daemon.Search(store, Arg("query"), Arg("since"))),
+                "search_memory" => Reply(Search(store, Arg("query"), Arg("since"))),
                 "open_snapshot" => Reply(store.Open(Arg("id"))),
                 "list_entities" => Reply(store.Entities(Arg("query"))),
                 "get_entity" => Reply(store.Entity(Arg("name"))),
@@ -75,6 +75,12 @@ static class Mcp
             };
         }
         catch (Exception e) { return Reply($"Mjeti dështoi: {e.Message}", isError: true); }
+    }
+
+    static string Search(Store store, string query, string since)
+    {
+        store.CountSearch();
+        return Daemon.Search(store, query, since);
     }
 
     static object Reply(string text, bool isError = false) => new { content = new[] { new { type="text", text } }, isError };

@@ -80,15 +80,18 @@ Stripe's current supported-country list does not include Albania, so it is not t
 
 ## Implementation status in this repository
 
-- `src/Tide.Cloud` is an ASP.NET Core account portal with confirmed-email registration, sign-in, verification, and password reset pages.
+- `src/Tide.Cloud` is an ASP.NET Core account portal with confirmed-email registration, sign-in, verification, and password reset pages. After registering, the page waits and continues by itself once the link in the email is opened, on any device.
+- "Continue with Google" appears when `Google__ClientId` and `Google__ClientSecret` are set. The redirect address to register in Google Cloud is `https://<domain>/signin-google`. Tide asks Google only for `openid` and `email`. An address that someone registered without confirming passes to the person who proves it through Google, and the earlier password stops working. An existing confirmed account is joined only for Gmail and Workspace addresses; others sign in with their password.
+- `/Connect` links Tide on a computer to the account. `POST /api/connect` exchanges a one-time code for the key of that computer, and the portal keeps only the hash of the key. `POST /api/usage` receives, for each day, minutes and searches, plus the version. The person can disconnect a computer under `/Account`.
 - The user portal has Free/Personal/Professional/Business cards, a monthly/annual switch, account/subscription/device views, and Paddle customer-portal handoff.
 - Paddle checkout startup creates a short-lived, user-bound checkout attempt. The webhook endpoint verifies `Paddle-Signature`, deduplicates `event_id`, and updates cached subscription/plan state.
-- `/Admin` is protected by the `Admin` role and shows account/verification/subscription totals plus a user list. Bootstrap an admin using `BootstrapAdmin__Email` and `BootstrapAdmin__Password` server environment variables. No admin role can be assigned through registration.
+- `/Admin` is the founders' dashboard: new and active users for each day or week, and for each user the email, sign-in method, registration, last sign-in, last activity, active days, hours, searches, version and platform. It opens for confirmed accounts listed in `Founders__Emails` (separated by commas) and for the `Admin` role. Bootstrap an admin using `BootstrapAdmin__Email` and `BootstrapAdmin__Password` server environment variables. No admin role can be assigned through registration.
 - Development uses SQLite and console email links. SMTP can be configured through `Mail__Smtp__*`. Production database hosting/provider, email sender domain, deployment secrets, and Paddle seller account are not set up.
 - Paddle client/API/webhook keys and product price IDs are intentionally blank until the business account and plan prices exist. Paid checkout remains disabled without them.
-- The desktop app is not yet paired with cloud accounts or enforcing the returned plan entitlements. The cloud account and billing prototype is separate from local capture at this stage.
+- The desktop app signs in through the portal when it has its address (`TidePortal` in `backend/Tide.csproj`, empty for now, or `TIDE_PORTAL`). It does not enforce plan entitlements yet.
+- Before the portal goes online it still needs: `AllowedHosts` set to the domain, so that links in emails cannot point elsewhere; stored data-protection keys; limits on repeated requests; a second factor for founders; backups; deleting an account; and a full privacy policy. `/Privacy` lists truthfully what is stored, but it is not a legal text.
 
-Run the development portal with `dotnet run --project src/Tide.Cloud`. In Development, verification and reset links are written to the application log. Configure the bootstrap admin only through local user-secrets or environment variables, never in `appsettings.json`.
+Run the development portal with `dotnet run --project src/Tide.Cloud`. In Development, verification and reset links are written to the application log. Configure the founders, the bootstrap admin and all keys only through local user-secrets or environment variables, never in `appsettings.json`.
 
 ## Decisions still needed
 

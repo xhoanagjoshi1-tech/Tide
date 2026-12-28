@@ -102,7 +102,7 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
         var response = await anonymous.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(type, response.Content.Headers.ContentType!.MediaType);
-        if (type.StartsWith("text/")) Assert.DoesNotMatch(@"(?:src|href|url|import|from)\s*[=(]?\s*[""']?https?://(?!console\.cloud\.google\.com|entra\.microsoft\.com)", await response.Content.ReadAsStringAsync());
+        if (type.StartsWith("text/")) Assert.DoesNotMatch(@"(?:src|href|url|import|from)\s*[=(]?\s*[""']?https?://", await response.Content.ReadAsStringAsync());
     }
 
     [Theory]

@@ -1,4 +1,4 @@
-"""Run on macOS against an isolated Debug build, without contacting providers."""
+"""Run on macOS against an isolated Debug build, without contacting the portal."""
 import json
 import os
 import subprocess
@@ -16,7 +16,8 @@ if sys.platform != "darwin":
 binary = Path(__file__).resolve().parents[1] / "bin/Debug/net10.0/Tide.dll"
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
-    proc = subprocess.Popen(["dotnet", binary, "daemon"], env=dict(os.environ, TIDE_DATA_DIR=directory))
+    portal = "http://localhost:9"
+    proc = subprocess.Popen(["dotnet", binary, "daemon"], env=dict(os.environ, TIDE_DATA_DIR=directory, TIDE_PORTAL=portal))
     try:
         for _ in range(120):
             if (root / "effective-port").exists():
@@ -29,7 +30,7 @@ with tempfile.TemporaryDirectory() as directory:
             req = Request(origin + path, data, {"Origin": origin, "Content-Type": "application/json",
                                                 "Authorization": "Bearer " + key})
             try:
-                response = urlopen(req, timeout=8)
+                response = urlopen(req, timeout=20)
             except HTTPError as error:
                 response = error
             with response:
@@ -37,32 +38,22 @@ with tempfile.TemporaryDirectory() as directory:
                 return json.load(response)
 
         native = (root / "api-token").read_text()
-        for path in ["/", "/app.js", "/auth.js", "/style.css", "/auth/return/google", "/auth/return/microsoft"]:
+        for path in ["/", "/app.js", "/auth.js", "/style.css", "/auth/return/tide"]:
             with urlopen(origin + path) as response:
                 text = response.read().decode()
-                assert text and native not in text and "__TOKEN__" not in text
+                assert text and native not in text
         call("/search", status=401)
         call("/control/resume", {}, status=401)
-        call("/auth/setup", {"code": "wrong"}, status=401)
-        code = {"code": (root / "setup-code.txt").read_text()}
-        session = call("/auth/setup", code)["session"]
-        assert (root / "setup-code.txt").read_text() == code["code"]
-        again = call("/auth/setup", code)["session"]
-        assert again != session
-        call("/auth/logout", {}, again)
-        assert call("/health", key=session)["status"] == "ok"
-        for provider, host, client in [("google", "accounts.google.com", "test.apps.googleusercontent.com"),
-                                       ("microsoft", "login.microsoftonline.com", "11111111-1111-1111-1111-111111111111")]:
-            config = dict(provider=provider, clientId=client, secret="example")
-            call("/auth/start", config, status=401)
-            result = call("/auth/start", config, session)
-            url = urlsplit(result["url"])
-            query = parse_qs(url.query)
-            assert url.hostname == host and query["code_challenge_method"] == ["S256"]
-            assert query["redirect_uri"] == [origin + "/auth/return/" + provider]
-            call("/auth/finish", dict(state=query["state"][0], proof="wrong", provider=provider, code="x"), session, 401)
-        call("/auth/logout", {}, session)
-        call("/health", key=session, status=401)
+        call("/ticket", {}, status=401)
+        ticket = call("/ticket", {}, native)["ticket"]
+        session = call("/auth/open", {"ticket": ticket})["session"]
+        call("/auth/open", {"ticket": ticket}, status=401)
+        call("/health", key=session, status=401)  # Not signed in yet.
+        url = urlsplit(call("/auth/start", {"isNew": False}, session)["url"])
+        query = parse_qs(url.query)
+        assert portal.endswith(url.netloc) and url.path == "/Connect" and len(query["challenge"][0]) == 43
+        call("/auth/finish", {"state": "wrong", "code": "x"}, session, 401)
+        call("/auth/finish", {"state": query["state"][0], "code": "x"}, session, 502)
         call("/control/stop", {}, native)
         assert proc.wait(timeout=5) == 0
         print("Authentication smoke test passed")

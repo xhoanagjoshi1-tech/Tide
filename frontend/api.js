@@ -20,8 +20,7 @@ export async function request(path, data, options) {
     throw Error('Nuk u lidhëm me Tide. Kontrollo nëse programi po punon.');
   }
   if (response.status === 401 && !path.startsWith('/auth/')) {
-    session.end();
-    location.replace('/');
+    location.replace('/'); // The gate says whether to sign in or to open Tide again.
     return new Promise(() => {}); // The page is leaving, so nobody should act on this answer.
   }
   const result = await response.json();

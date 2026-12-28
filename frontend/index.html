@@ -23,20 +23,11 @@
 
 <section id="gate" aria-label="Hyrja">
   <h1>Kujtesa jote të pret</h1>
-  <form id="unlock" hidden>
-    <p>Shkruaj kodin dhe jepja diellit.</p>
-    <div class="entry">
-      <input type="password" id="code" autocomplete="current-password" placeholder="Kodi" aria-label="Kodi i hyrjes">
-      <button class="warm liq">Hyr</button>
-    </div>
-    <div class="ways">
-      <button type="button" class="pill liq" id="chooseFile">Zgjidh skedarin e kodit</button>
-      <button type="button" class="pill liq" id="copyPath">Kopjo vendin e skedarit</button>
-    </div>
-    <small>Kodi ruhet te <code id="codePath"></code></small>
-    <input type="file" id="setupFile" accept=".txt" hidden>
-  </form>
-  <button class="warm liq" id="signIn" hidden></button>
+  <p id="gateText"></p>
+  <div class="ways" id="ways" hidden>
+    <button class="warm liq" id="join">Krijo llogari</button>
+    <button class="pill liq" id="signIn">Hyr</button>
+  </div>
   <output id="gateError" role="alert"></output>
 </section>
 
@@ -102,24 +93,13 @@
       <div class="cloud">
         <h2>Llogaria</h2>
         <p id="sessionInfo"></p>
-        <details id="connect" hidden>
-          <summary>Lidh me Google ose Microsoft</summary>
-          <p>Hyrja e parë e lidh këtë arkiv me një llogari dhe kodi lokal nuk punon më.</p>
-          <form id="google">
-            <label for="clientFile">Google: <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">krijo një klient Desktop app</a> dhe zgjidh skedarin JSON.</label>
-            <input id="clientFile" type="file" accept=".json" required>
-            <button class="pill liq">Vazhdo me Google</button>
-          </form>
-          <form id="microsoft">
-            <label for="clientId">Microsoft: <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener noreferrer">regjistro Tide</a> për desktop me këtë adresë kthimi:</label>
-            <code id="redirect"></code>
-            <div class="field"><input id="clientId" placeholder="Application (client) ID" required><button class="pill liq">Vazhdo</button></div>
-          </form>
-          <p id="connectError" role="alert"></p>
-        </details>
+        <div id="account" hidden>
+          <p><a id="accountPage" target="_blank" rel="noopener">Hap llogarinë në faqen e Tide</a></p>
+          <div class="line"><span>Dërgo numrat e përdorimit<small>Ditët, orët, sa kërkime dhe versionin. Kurrë tekste, tituj, faqe apo programe.</small></span><button class="switch" id="counts" role="switch" aria-label="Dërgo numrat e përdorimit"><i></i></button></div>
+          <div class="ways"><button class="pill liq" id="signOut">Dil</button><button class="pill liq" id="changeAccount">Ndrysho llogarinë</button></div>
+        </div>
         <div class="line"><span>Tingujt e ujit</span><button class="switch" id="sound" role="switch" aria-label="Tingujt e ujit"><i></i></button></div>
         <div class="line"><span>Animacionet</span><button class="switch" id="motion" role="switch" aria-label="Animacionet"><i></i></button></div>
-        <button class="pill liq" id="signOut">Dil</button>
       </div>
     </div>
   </section>

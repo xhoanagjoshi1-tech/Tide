@@ -51,7 +51,7 @@ $env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"
 dotnet run --project backend/Tide.csproj -- desktop
 ```
 
-Kodi i hyrjes është te `setup-code.txt` në atë dosje. Regjistrimi fillon në pauzë, derisa të zgjedhësh programet te cilësimet dhe të shtypësh **Nis regjistrimin**. Mos e hiq rreshtin e parë nëse ke tashmë një arkiv Tide: ky version e kalon arkivin në një format që versionet e vjetra nuk e lexojnë. Për Mac shih [README kryesor](../README.md).
+Paneli hapet vetë, pa kod. Regjistrimi fillon në pauzë, derisa të zgjedhësh programet te cilësimet dhe të shtypësh **Nis regjistrimin**. Mos e hiq rreshtin e parë nëse ke tashmë një arkiv Tide: ky version e kalon arkivin në një format që versionet e vjetra nuk e lexojnë. Për Mac shih [README kryesor](../README.md).
 
 **Portali i llogarive:**
 
@@ -59,7 +59,7 @@ Kodi i hyrjes është te `setup-code.txt` në atë dosje. Regjistrimi fillon në
 dotnet run --project src/Tide.Cloud --launch-profile http
 ```
 
-Hapet te `http://localhost:5170`. Emaili i konfirmimit nuk dërgohet, por shfaqet në terminal. Për ta vënë portalin në internet duhen ende një server emaili (`Mail:Smtp`) dhe çelësat e Paddle.
+Hapet te `http://localhost:5170`. Emaili i konfirmimit nuk dërgohet, por shfaqet në terminal. Për ta vënë portalin në internet duhen ende një server emaili (`Mail:Smtp`), një projekt Google Cloud (`Google:ClientId`, `Google:ClientSecret`) dhe çelësat e Paddle.
 
 ## Çfarë mungon
 

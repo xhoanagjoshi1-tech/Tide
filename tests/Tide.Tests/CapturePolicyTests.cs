@@ -16,7 +16,7 @@ public class CapturePolicyTests : IDisposable
     [InlineData("edge://settings/passwords")]
     [InlineData("chrome-extension://abc/popup.html")]
     [InlineData("http://127.0.0.1:3333/")]
-    [InlineData("http://localhost:3334/auth/return/google")]
+    [InlineData("http://localhost:3334/auth/return/tide")]
     [InlineData("")]
     public void Browser_page_is_not_archived(string url) => Assert.False(CapturePolicy.Allows("chrome", "Faqe", url));
 

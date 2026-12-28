@@ -3,7 +3,10 @@
     <MacBuild Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(RuntimeIdentifier)' != 'win-x64'">true</MacBuild>
     <TargetFramework Condition="'$(MacBuild)' == 'true'">net10.0</TargetFramework>
     <TargetFramework Condition="'$(MacBuild)' != 'true'">net10.0-windows</TargetFramework>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
+    <!-- The public address of the portal, such as https://example.com. While it is empty, Tide works without accounts.
+         For a trial: dotnet publish -p:TidePortal=... or the environment variable TIDE_PORTAL. -->
+    <TidePortal Condition="'$(TidePortal)' == ''"></TidePortal>
     <!-- A window program on Windows, so no black console opens with it. Terminal.cs brings the console back for the commands. -->
     <OutputType Condition="'$(MacBuild)' == 'true'">Exe</OutputType>
     <OutputType Condition="'$(MacBuild)' != 'true'">WinExe</OutputType>
@@ -18,6 +21,7 @@
     <!-- From version 1.29 its Mac library sends usage data to Microsoft on its own. Check docs/Privacy.md of ONNX Runtime before updating. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
     <InternalsVisibleTo Include="Tide.Tests" />
+    <AssemblyMetadata Include="TidePortal" Value="$(TidePortal)" />
     <EmbeddedResource Include="../frontend/*.*" LogicalName="Tide.UI.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(MacBuild)' == 'true'">

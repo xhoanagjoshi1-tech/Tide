@@ -1,6 +1,6 @@
 // Starts the dashboard, moves through its one vertical world and shows whether Tide is reading.
 import { $, all, clamp, today, dayName, wait } from './util.js';
-import { request, session } from './api.js';
+import { request } from './api.js';
 import { view, hooks, startSea, setHour, travel, gateScroll, ripple, redraw } from './sea.js';
 import { middle, attempt, rain, toast, refuse } from './touch.js';
 import { closeSheet, isOpen } from './sheet.js';
@@ -117,29 +117,28 @@ settings.changed.archive = () => { attempt(day.loadToday); attempt(() => memorie
 day.state.arrived = () => attempt(memories.refreshToday);
 
 // ---------- Leaving ----------
-$('signOut').onclick = () => attempt(async () => {
+for (const [id, forget] of [['signOut', false], ['changeAccount', true]]) $(id).onclick = () => attempt(async () => {
   await memories.finishDeleting();
-  await request('/auth/logout', {});
-  session.end();
+  await request('/auth/logout', { forget });
   await travel(gateScroll, 1700);
   location.replace('/'); // A new page keeps nothing from the archive in memory.
 });
 
 // ---------- Start ----------
 async function start() {
-  const { info, problem, wasAtGate } = await enter();
+  const { info, wasAtGate } = await enter();
   if (info.mac) $('customApp').querySelector('input').placeholder = 'Bundle ID, p.sh. com.apple.TextEdit';
   await settings.loadApps(); // Names of programs are needed by everything below.
   await Promise.all([refreshRecorder(), day.loadToday(), memories.loadTopics(), memories.loadDays(), settings.loadPrivacy(), settings.countPeriod(), settings.loadModel(), settings.loadProgram()]);
-  showAccount(info, problem);
+  showAccount(info);
   $('gate').classList.add('bye');
   await wait(wasAtGate && !view.calm ? 300 : 0);
   $('gate').hidden = true;
   view.locked = false;
   page.remove('locked');
-  await (problem ? travel(toSky, 1500) : travel(toSurface, wasAtGate ? 2400 : 1100));
+  await travel(toSurface, wasAtGate ? 2400 : 1100);
   page.add('ready');
-  showPlace(problem ? 0 : 1);
+  showPlace(1);
   memories.watchOlder();
 
   let date = today();
