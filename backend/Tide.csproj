@@ -1,9 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <MacBuild Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(RuntimeIdentifier)' != 'win-x64'">true</MacBuild>
     <TargetFramework Condition="'$(MacBuild)' == 'true'">net10.0</TargetFramework>
     <TargetFramework Condition="'$(MacBuild)' != 'true'">net10.0-windows</TargetFramework>
+    <Version>0.3.0</Version>
+    <!-- A window program on Windows, so no black console opens with it. Terminal.cs brings the console back for the commands. -->
+    <OutputType Condition="'$(MacBuild)' == 'true'">Exe</OutputType>
+    <OutputType Condition="'$(MacBuild)' != 'true'">WinExe</OutputType>
+    <ApplicationIcon Condition="'$(MacBuild)' != 'true'">Windows/tide.ico</ApplicationIcon>
     <UseWPF Condition="'$(MacBuild)' != 'true'">true</UseWPF>
     <UseWindowsForms Condition="'$(MacBuild)' != 'true'">true</UseWindowsForms>
     <Nullable>enable</Nullable>
@@ -17,11 +21,13 @@
     <EmbeddedResource Include="../frontend/*.*" LogicalName="Tide.UI.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(MacBuild)' == 'true'">
-    <Compile Remove="Capture.cs;Tray.cs" />
+    <Compile Remove="Capture.cs;Windows/**" />
     <None Include="obj/$(Configuration)/$(TargetFramework)/tide-ax" Link="tide-ax" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="'$(MacBuild)' != 'true'">
     <Compile Remove="MacCapture.cs" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <EmbeddedResource Include="Windows/tide.ico" LogicalName="Tide.ico" />
   </ItemGroup>
   <!-- Only a C++ program that links to ONNX Runtime needs these. -->
   <Target Name="LeaveOutLinkLibraries" AfterTargets="ComputeResolvedFilesToPublishList">

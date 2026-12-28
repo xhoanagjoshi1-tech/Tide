@@ -26,7 +26,7 @@ static class Mcp
             if (id is null) return null;
             object? result = Text(msg["method"]) switch
             {
-                "initialize" => new { protocolVersion = Text((msg["params"] as JsonObject)?["protocolVersion"]) ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = "0.2.2" } },
+                "initialize" => new { protocolVersion = Text((msg["params"] as JsonObject)?["protocolVersion"]) ?? "2024-11-05", capabilities = new { tools = new { listChanged = false } }, serverInfo = new { name = "tide", version = LocalApi.Version } },
                 "ping" => new { },
                 "tools/list" => new { tools = new object[] {
                     Tool("search_memory", "Kërkon në kapjet e arkivit Tide, sipas fjalëve dhe kuptimit.", new { query = new { type="string", description="Fjalë ose një pyetje e shkurtër" }, since = new { type="string", description="Data fillestare yyyy-MM-dd" } }, new[]{"query"}),

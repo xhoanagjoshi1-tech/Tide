@@ -57,16 +57,19 @@ or a server restart. Signing out ends dashboard access and leaves capture
 settings unchanged. Authentication protects the dashboard. Local CLI, MCP,
 database files and the native API token still rely on OS account permissions.
 
-## Install the Windows prototype
+## Install on Windows
 
-1. Download and extract `Tide-win-x64.zip` from a release.
-2. Double-click `Setup.cmd`. It installs Tide per-user without administrator access, starts it, and opens the local dashboard.
-3. Sign in, press **Zgjidh programet** and switch on the programs Tide may read, then press **Nis regjistrimin**.
-4. Use the Tide icon near the Windows clock to pause/resume capture, open the dashboard, or stop Tide.
+1. Run `TideDesktop-win-Setup.exe`. It installs Tide for the current user, without administrator access, and opens the dashboard. Tide is not signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+2. Sign in, press **Zgjidh programet** and switch on the programs Tide may read, then press **Nis regjistrimin**.
+3. The Tide icon near the Windows clock starts and stops recording, opens the dashboard and stops Tide.
 
-The dashboard first shows the programs that are running, by their friendly names. Every change is saved at once. You can also enter another process name. The selection can be changed later in `%LOCALAPPDATA%\Tide\apps.txt`.
+Tide starts together with Windows and updates itself. Both can be switched off under **Cilësimet**, **Programi**. It asks GitHub for a new version a minute after it starts and then every six hours, and downloads it. The new version takes over the next time Tide starts, or at once with **Rinis dhe kalo në…**. GitHub sees the address of the computer and the version that asks, and nothing from the archive. An update also ends the copy of Tide that Claude uses, so restart Claude afterwards.
 
-The archive stays in `%LOCALAPPDATA%\Tide\tide.db`. To remove the app while keeping the archive, run `backend/packaging/uninstall.ps1`. To remove the archive itself, use `tide wipe` deliberately.
+The program is in `%LOCALAPPDATA%\TideDesktop`. The archive stays apart, in `%LOCALAPPDATA%\Tide`. Remove the program in Windows **Settings**, **Apps**. That leaves the archive in place; delete its folder yourself if you no longer want it. Errors are written to `errors.log` in the archive folder and are never sent anywhere.
+
+To let Claude search Tide, use `%LOCALAPPDATA%\TideDesktop\current\Tide.exe` with the argument `mcp`.
+
+Version 0.2 came as a ZIP file and does not update itself. Before installing this one, run `uninstall.ps1` from that ZIP file. The archive is kept and is upgraded on the first start. After that the earlier version can no longer use it.
 
 ## Privacy
 
@@ -92,11 +95,17 @@ Tide can use an Ollama model on the same computer. Set `TIDE_OLLAMA_MODEL` to an
 
 ## Development
 
+Tide needs the .NET 10 SDK: `winget install Microsoft.DotNet.SDK.10`.
+
 ```powershell
 dotnet build Tide.sln
 dotnet test Tide.sln
-dotnet publish backend/Tide.csproj -p:PublishProfile=win-x64
+backend/packaging/release.ps1
 ```
+
+`release.ps1` builds the installer and the update files in `artifacts/release` with [Velopack](https://docs.velopack.io) and publishes nothing. The version is in `backend/Tide.csproj`. To publish, raise the version, run the script and add every file from `artifacts/release` to a GitHub release named after it. Installed copies find it on their own. Keep the earlier files in the folder, so the script can also build the small update that contains only the changes.
+
+To try an update before publishing it, set `TIDE_UPDATES` to a folder or a web address with these files before starting an installed Tide.
 
 See [the project plan](plan.md) for commands, configuration, API routes, and current limitations.
 

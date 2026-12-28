@@ -26,6 +26,7 @@ Tide nuk kap aplikacione që mungojnë nga kjo listë. Fushat që UI Automation 
 ## Komandat
 
 ```text
+tide
 tide daemon
 tide capture
 tide search <fjalë ose pyetje>
@@ -39,11 +40,11 @@ tide mcp
 tide wipe
 ```
 
-`search` jep fragmente të shkurtra, një për çdo kujtim. Kur `tide daemon` punon dhe modeli është shkarkuar, `search` dhe mjeti `search_memory` kërkojnë edhe sipas kuptimit. `open` hap trupin e plotë të kapjes sipas ID numerik ose prefiksit SHA-256. Përmbledhjet ditore/javore përmbledhin kapjet dhe shpërndarjen e aplikacioneve. Raportet e kohës janë vlerësime nga polling-u pesësekondësh, jo matje të saktë të pranisë.
+`tide` pa asnjë fjalë, vetëm në Windows, nis programin e plotë me ikonën pranë orës dhe hap panelin. Me `tide background` paneli nuk hapet. `search` jep fragmente të shkurtra, një për çdo kujtim. Kur `tide daemon` punon dhe modeli është shkarkuar, `search` dhe mjeti `search_memory` kërkojnë edhe sipas kuptimit. `open` hap trupin e plotë të kapjes sipas ID numerik ose prefiksit SHA-256. Përmbledhjet ditore/javore përmbledhin kapjet dhe shpërndarjen e aplikacioneve. Raportet e kohës janë vlerësime nga polling-u pesësekondësh, jo matje të saktë të pranisë.
 
 ## Mjetet MCP
 
-`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
+`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/app`, `/app/look`, `/app/restart`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
 
 API-ja përgjigjet vetëm kur kërkesa vjen me adresën `127.0.0.1` ose `localhost` dhe portën e saj. Kërkesat trajtohen njëkohësisht, ndaj një fshirje e madhe nuk i ndal të tjerat.
 
@@ -53,13 +54,15 @@ Serveri `tide mcp` përdor JSON-RPC përmes stdin/stdout. Ekspozon `search_memor
 
 ## Paketimi për Windows
 
-Krijo publikim të vetëm, self-contained për Windows x64:
-
 ```powershell
-dotnet publish backend/Tide.csproj -p:PublishProfile=win-x64
+backend/packaging/release.ps1
 ```
 
-Për instalim nga release-i, shpaketo ZIP-in dhe hape `Setup.cmd`. Ai instalon aplikacionin për përdoruesin aktual, krijon hyrjet Start Menu dhe hap panelin lokal. Shtyp **Zgjidh programet** dhe ndiz programet që Tide mund të lexojë; nuk duhet futur emër procesi për aplikacionet e njohura. Ikona pranë orës së Windows-it ofron pauzë, vazhdim, hapje paneli dhe ndalim. Instalimi nuk kërkon privilegje administratori. Nisja automatike në hyrje mbetet opsionale: `install.ps1 -AutoStart`. `uninstall.ps1` heq aplikacionin dhe lë arkivin te `%LOCALAPPDATA%\Tide`.
+Skripti krijon te `artifacts/release` instaluesin `TideDesktop-win-Setup.exe` dhe skedarët e përditësimit. Nuk publikon asgjë. Instaluesi vendos programin te `%LOCALAPPDATA%\TideDesktop`, krijon shkurtoret, e nis Tide bashkë me Windows-in dhe hap panelin. Nuk kërkon privilegje administratori.
+
+Programi dhe arkivi rrinë në dosje të ndara me qëllim: çinstalimi fshin gjithë dosjen e programit. Prandaj emri i paketës nuk duhet të bëhet kurrë `Tide`.
+
+Kopja e instaluar kërkon version të ri te GitHub Releases një minutë pas nisjes dhe pastaj çdo gjashtë orë. Versioni i ri hyn kur niset Tide herën tjetër, ose menjëherë nga **Cilësimet**, **Programi**. Instaluesi ende nuk është i nënshkruar, ndaj Windows mund të shfaqë një paralajmërim.
 
 ## Gjendja dhe kufijtë
 

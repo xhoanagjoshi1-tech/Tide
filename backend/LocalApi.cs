@@ -15,25 +15,25 @@ static class LocalApi
     // The dashboard reads camelCase names; records such as EntityInfo would otherwise be sent as PascalCase.
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public static async Task Run(CancellationTokenSource shutdown, bool openPanel = false)
+    public static readonly string Version = typeof(LocalApi).Assembly.GetName().Version!.ToString(3);
+
+    // The desktop program already holds the mark that Tide is running. Otherwise it is taken here.
+    public static async Task Run(CancellationTokenSource shutdown, bool openPanel = false, FileStream? running = null)
     {
         Directory.CreateDirectory(Root);
         if (!File.Exists(Path.Combine(Root, "apps.txt")))
             File.WriteAllText(Path.Combine(Root, "paused.flag"), "1");
 
-        var listener = new HttpListener();
-        var port = 3333;
-        while (true)
-        {
-            try { listener.Prefixes.Clear(); listener.Prefixes.Add($"http://127.0.0.1:{port}/"); listener.Start(); break; }
-            catch (HttpListenerException) { listener.Close(); port++; if (port > 3400) throw; listener = new HttpListener(); }
-        }
+        // The address of the last time comes first, so that a page left open finds Tide again after an update.
+        var ports = Enumerable.Range(3333, 68).ToList();
+        if (File.Exists(PortPath) && int.TryParse(File.ReadAllText(PortPath), out var last) && ports.Remove(last)) ports.Insert(0, last);
+        var (listener, port) = Listen(ports);
         var auth = new DashboardAuth(port);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         File.WriteAllText(TokenPath, token, new UTF8Encoding(false));
         File.WriteAllText(PortPath, port.ToString(), new UTF8Encoding(false));
         Console.WriteLine($"Tide API dhe paneli lokal: http://127.0.0.1:{port}/");
-        using var running = Daemon.Hold();
+        using var held = running ?? Daemon.Hold();
         _ = Task.Factory.StartNew(() => Meaning.ReadArchive(shutdown.Token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         if (openPanel) DesktopPanel.Open();
         var requests = new List<Task>();
@@ -48,6 +48,18 @@ static class LocalApi
         }
         await Task.WhenAny(Task.WhenAll(requests), Task.Delay(TimeSpan.FromSeconds(10)));
         listener.Close();
+    }
+
+    static (HttpListener, int) Listen(List<int> ports)
+    {
+        foreach (var port in ports)
+        {
+            var listener = new HttpListener();
+            listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            try { listener.Start(); return (listener, port); }
+            catch (HttpListenerException) { listener.Close(); }
+        }
+        throw new IOException("Të gjitha adresat e brendshme të Tide janë të zëna nga programe të tjera.");
     }
 
     static async Task Handle(HttpListenerContext context, string token, int port, CancellationTokenSource shutdown, DashboardAuth auth)
@@ -224,6 +236,22 @@ static class LocalApi
                 if (path == "/meaning/install") Meaning.Install();
                 if (path == "/meaning/remove") Meaning.Remove(store);
                 await Write(res,Meaning.State(store)); return;
+            }
+            if (path is "/app" or "/app/look" or "/app/restart")
+            {
+#if WINDOWS
+                if (req.HttpMethod == "POST" && Updates.Installed)
+                {
+                    using var body = await JsonDocument.ParseAsync(req.InputStream);
+                    if (body.RootElement.TryGetProperty("autostart", out var start)) Autostart.Set(start.GetBoolean());
+                    if (body.RootElement.TryGetProperty("updates", out var updates)) Updates.Allowed = updates.GetBoolean();
+                    if (path == "/app/look") _ = Updates.Look();
+                    if (path == "/app/restart") Updates.Restart(shutdown);
+                }
+                await Write(res,Updates.State); return;
+#else
+                await Write(res,new { version=Version, installed=false }); return;
+#endif
             }
             if (path == "/wiki/entity" && req.HttpMethod == "POST")
             {

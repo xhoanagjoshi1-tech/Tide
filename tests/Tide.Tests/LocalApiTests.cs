@@ -72,6 +72,7 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
     [InlineData("/time?from=2026-12-14&to=2026-12-14")]
     [InlineData("/wiki/topics")]
     [InlineData("/meaning")]
+    [InlineData("/app")]
     public async Task Archive_requires_the_token(string path)
     {
         using var anonymous = new HttpClient { BaseAddress = api.Client.BaseAddress };

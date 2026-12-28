@@ -89,6 +89,17 @@
         <button class="pill liq" id="dropModel" hidden></button>
       </div>
       <div class="cloud">
+        <h2>Programi</h2>
+        <p id="version"></p>
+        <div id="program" hidden>
+          <div class="line"><span>Nis bashkë me Windows-in<small>Regjistrimi mbetet siç e ke lënë</small></span><button class="switch" id="autostart" role="switch" aria-label="Nis bashkë me Windows-in"><i></i></button></div>
+          <div class="line"><span>Përditësohu vetë<small>Pyet GitHub çdo gjashtë orë. Nuk dërgon asgjë nga arkivi.</small></span><button class="switch" id="updates" role="switch" aria-label="Përditësohu vetë"><i></i></button></div>
+          <button class="tank liq" id="update"><span></span></button>
+          <small id="updateState" aria-live="polite"></small>
+          <small>Çinstalimi bëhet te Settings, Apps në Windows. Arkivi mbetet te <code>%LOCALAPPDATA%\Tide</code> derisa ta fshish vetë.</small>
+        </div>
+      </div>
+      <div class="cloud">
         <h2>Llogaria</h2>
         <p id="sessionInfo"></p>
         <details id="connect" hidden>

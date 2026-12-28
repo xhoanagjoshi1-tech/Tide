@@ -203,6 +203,38 @@ dropModel.onclick = () => attempt(async () => {
   toast(stopping ? 'Shkarkimi u ndal' : 'Modeli u hoq. Kërkimi me fjalë vazhdon.');
 }, dropModel);
 
+// ---------- The program itself ----------
+const update = $('update');
+let watching = 0;
+function showProgram({ version, installed, autostart, updates, looking, looked, progress, ready, problem }) {
+  $('version').textContent = `Tide ${version}` + (installed ? '' : '. Kjo kopje nuk vjen nga instaluesi, prandaj nuk përditësohet vetë.');
+  $('program').hidden = !installed;
+  if (!installed) return;
+  toggle($('autostart'), autostart);
+  toggle($('updates'), updates);
+  update.disabled = looking;
+  update.dataset.ready = ready || '';
+  update.style.setProperty('--full', looking ? progress : 0);
+  update.firstElementChild.textContent = looking ? progress ? `Po shkarkohet, ${progress}%` : 'Po kontrolloj…' : ready ? `Rinis dhe kalo në ${ready}` : 'Kontrollo për version të ri';
+  $('updateState').textContent = looking ? '' : problem || (ready ? 'Hyn edhe vetë herën tjetër që niset Tide. Nëse Claude është i hapur, rinise edhe atë.' : looked ? 'Ke versionin më të ri.' : '');
+  clearTimeout(watching);
+  if (looking) watching = setTimeout(() => loadProgram().catch(() => {}), 700);
+}
+export const loadProgram = async () => showProgram(await request('/app'));
+for (const [id, on, off] of [['autostart', 'Tide niset bashkë me Windows-in', 'Tide niset vetëm kur e hap ti'], ['updates', 'Tide përditësohet vetë', 'Tide nuk kërkon më versione të reja']])
+  $(id).onclick = ({ currentTarget: button }) => attempt(async () => {
+    const next = !isOn(button);
+    showProgram(await request('/app', { [id]: next }));
+    saved(button, next ? on : off);
+  }, button);
+update.onclick = () => attempt(async () => {
+  if (!update.dataset.ready) return showProgram(await request('/app/look', {}));
+  await request('/app/restart', {});
+  update.disabled = true;
+  update.firstElementChild.textContent = 'Po rinis Tide…';
+  toast('Tide po riniset me versionin e ri. Faqja kthehet vetë.');
+}, update);
+
 // ---------- Feel ----------
 toggle($('sound'), soundOn());
 $('sound').onclick = ({ currentTarget: button }) => {
