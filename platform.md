@@ -89,7 +89,10 @@ Stripe's current supported-country list does not include Albania, so it is not t
 - Development uses SQLite and console email links. SMTP can be configured through `Mail__Smtp__*`. Production database hosting/provider, email sender domain, deployment secrets, and Paddle seller account are not set up.
 - Paddle client/API/webhook keys and product price IDs are intentionally blank until the business account and plan prices exist. Paid checkout remains disabled without them.
 - The desktop app signs in through the portal when it has its address (`TidePortal` in `backend/Tide.csproj`, empty for now, or `TIDE_PORTAL`). It does not enforce plan entitlements yet.
-- Before the portal goes online it still needs: `AllowedHosts` set to the domain, so that links in emails cannot point elsewhere; stored data-protection keys; limits on repeated requests; a second factor for founders; backups; deleting an account; and a full privacy policy. `/Privacy` lists truthfully what is stored, but it is not a legal text.
+- `Portal__Address` is the public `https` address when a tunnel or another server on the same computer answers for the portal. Every other way in is sent there, so links in emails cannot point elsewhere. `X-Forwarded-For` and `X-Forwarded-Proto` are believed only from the same computer.
+- `Portal__Folder` holds the settings with the secrets, the database, the data-protection keys and the daily backups. [The README](README.md#run-the-portal-on-this-computer) explains the files and how to go back to a backup. Outside Windows the keys are not encrypted, so only the portal's own user may read that folder.
+- One internet address can post 10 sign-in or registration attempts a minute and cause 20 emails an hour, and one person gets at most one reset or confirmation email a minute.
+- Before strangers use the portal it still needs: a second factor for founders; deleting an account; backups on another disk; and a full privacy policy. `/Privacy` lists truthfully what is stored, but it is not a legal text.
 
 Run the development portal with `dotnet run --project src/Tide.Cloud`. In Development, verification and reset links are written to the application log. Configure the founders, the bootstrap admin and all keys only through local user-secrets or environment variables, never in `appsettings.json`.
 

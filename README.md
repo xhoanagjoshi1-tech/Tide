@@ -90,9 +90,29 @@ backend/packaging/release.ps1
 
 To try an update before publishing it, set `TIDE_UPDATES` to a folder or a web address with these files before starting an installed Tide.
 
-To try the sign-in, start the portal with `dotnet run --project src/Tide.Cloud --launch-profile http`. In a second window set `$env:TIDE_PORTAL = "http://localhost:5170"` and, to leave your own archive alone, `$env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"`. Then run `dotnet run --project backend/Tide.csproj -- desktop`. The link that confirms the email appears in the window of the portal. To see the founders' dashboard at `/Admin`, set `$env:Founders__Emails` to your email before you start the portal.
+To try the sign-in, start the portal with `dotnet run --project src/Tide.Cloud --launch-profile http`, or [the way testers would use it](#run-the-portal-on-this-computer). In a second window set `$env:TIDE_PORTAL = "http://localhost:5170"` and, to leave your own archive alone, `$env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"`. Then run `dotnet run --project backend/Tide.csproj -- desktop`. The link that confirms the email appears in the window of the portal. To see the founders' dashboard at `/Admin`, set `$env:Founders__Emails` to your email before you start the portal.
 
 See [the project plan](plan.md) for commands, configuration, API routes, and current limitations.
+
+## Run the portal on this computer
+
+For trials with a few people the portal can run on a Windows laptop. Double-click `Nis-portalin.cmd`. It builds the portal, starts it at `http://localhost:5170` and keeps Windows awake while the window is open. Closing the lid still puts the computer to sleep, and nobody can then create an account or sign in. Ctrl+C stops everything.
+
+Everything the portal needs to keep is in `%LOCALAPPDATA%\TidePortal`, outside the repository:
+
+- `settings.json` holds the founders' emails, the Google keys, the email account and the tunnel key. The first start creates it empty. Restart the portal after a change. Never copy this file into the repository or a chat.
+- `portal.db` is the database with the accounts.
+- `keys` keeps people signed in across restarts and new versions. On Windows only this user on this computer can read them.
+- `backups` gets one checked copy a day for the last 14 days, and one before a new version changes the database. They are on the same disk, so copy them somewhere else now and then. To go back to one, stop the portal, delete `portal.db`, `portal.db-wal` and `portal.db-shm`, and copy the backup in as `portal.db`.
+
+With `"Mode": "console"` under `Mail` nothing is sent and the links appear in the window. To send them from a Gmail account, set `Mode` to `smtp`, `From` and `Username` to its address, and `Password` to an [app password](https://support.google.com/accounts/answer/185833).
+
+To let people elsewhere in, install Cloudflare's tunnel with `winget install Cloudflare.cloudflared` and choose one:
+
+- **For an hour:** `Nis-portalin.cmd -Prove` gets a temporary address that changes at every start. No account or domain is needed, but Google sign-in would need the new address each time.
+- **For longer:** put your domain in Cloudflare and create a tunnel there that leads to `http://localhost:5170`. Write the address under `Portal`, `Address` and the key of the tunnel under `Tunnel`, `Token`. Register `https://<domain>/signin-google` in Google Cloud.
+
+Testers set `TIDE_PORTAL` to that address before they start Tide. Anyone who has the address can open the portal, so one internet address gets 10 attempts a minute to sign in or register and 20 emails an hour (`Limits:AttemptsPerMinute`, `Limits:EmailsPerHour`).
 
 ## Run on macOS
 

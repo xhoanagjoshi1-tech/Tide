@@ -25,6 +25,8 @@ public sealed class CloudSite : WebApplicationFactory<Program>
     const string WebhookSecret = "test-webhook-secret";
     readonly string directory = Directory.CreateTempSubdirectory("tide-cloud-").FullName;
     public Outbox Mail { get; } = new();
+    // For tests that need the site set up in another way. Everything here is read when the site first starts.
+    public Dictionary<string, string> Settings { get; init; } = [];
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -36,6 +38,10 @@ public sealed class CloudSite : WebApplicationFactory<Program>
         builder.UseSetting("Google:ClientId", "test-client");
         builder.UseSetting("Google:ClientSecret", "test-secret");
         builder.UseSetting("Founders:Emails", $"dikush@example.invalid, {Founder}");
+        // All tests come from one address, so the usual limits would stop them.
+        builder.UseSetting("Limits:AttemptsPerMinute", "1000");
+        builder.UseSetting("Limits:EmailsPerHour", "1000");
+        foreach (var (name, value) in Settings) builder.UseSetting(name, value);
         builder.ConfigureTestServices(services =>
         {
             services.Configure<GoogleOptions>(GoogleDefaults.AuthenticationScheme, options => options.BackchannelHttpHandler = new PretendGoogle());

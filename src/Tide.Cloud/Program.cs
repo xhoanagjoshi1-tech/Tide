@@ -12,6 +12,7 @@ using Tide.Cloud.Services;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("sq-AL");
 
 var builder = WebApplication.CreateBuilder(args);
+PortalFolder.Add(builder);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -36,6 +37,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 // How long a suspended account can keep using a session that was already open.
 builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
 GoogleSignIn.Add(builder);
+RequestLimits.Add(builder);
 
 // The founders' dashboard: the Admin role, or a confirmed address listed in the settings.
 var founders = (builder.Configuration["Founders:Emails"] ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries);
@@ -57,10 +59,12 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    if (scope.ServiceProvider.GetService<Backups>() is { } backups && (await db.Database.GetPendingMigrationsAsync()).Any()) backups.MakeBeforeChange();
     await db.Database.MigrateAsync();
 }
 
 // Configure the HTTP request pipeline.
+PublicAddress.Use(app);
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
@@ -74,8 +78,12 @@ else
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+// A page that is missing, or that someone asked for too often, still answers in words. Tide and Paddle read only the number.
+app.UseWhen(http => !http.Request.Path.StartsWithSegments("/api") && !http.Request.Path.StartsWithSegments("/webhooks"),
+    pages => pages.UseStatusCodePagesWithReExecute("/Error"));
 
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

@@ -8,20 +8,14 @@ namespace Tide.Cloud.Pages;
 [IgnoreAntiforgeryToken]
 public class ErrorModel : PageModel
 {
-    public string? RequestId { get; set; }
+    // Only a real failure has something to look up in the log.
+    public string? RequestId => Response.StatusCode >= 500 ? Activity.Current?.Id ?? HttpContext.TraceIdentifier : null;
+    public bool ShowRequestId => RequestId is not null;
 
-    public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    private readonly ILogger<ErrorModel> _logger;
-
-    public ErrorModel(ILogger<ErrorModel> logger)
+    public (string Title, string Text) Problem => Response.StatusCode switch
     {
-        _logger = logger;
-    }
-
-    public void OnGet()
-    {
-        RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
-    }
+        StatusCodes.Status404NotFound => ("Kjo faqe nuk gjendet", "Kontrollo adresën ose kthehu te kryefaqja."),
+        StatusCodes.Status429TooManyRequests => ("Shumë përpjekje", "Prit pak dhe provo sërish."),
+        _ => ("Diçka nuk shkoi", "Provo sërish pas pak.")
+    };
 }
-

@@ -1,11 +1,12 @@
 @page
 @model ErrorModel
 @{
-    ViewData["Title"] = "Diçka nuk shkoi";
+    var (title, text) = Model.Problem;
+    ViewData["Title"] = title;
 }
 <section class="card narrow center">
-    <h1>Diçka nuk shkoi</h1>
-    <p>Provo sërish pas pak.</p>
+    <h1>@title</h1>
+    <p>@text</p>
     @if (Model.ShowRequestId)
     {
         <p class="quiet small">Kodi i gabimit: <code>@Model.RequestId</code></p>
