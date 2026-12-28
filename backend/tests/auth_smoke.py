@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 if sys.platform != "darwin":
     raise SystemExit("This test uses the macOS TIDE_DATA_DIR override.")
 
-binary = Path(__file__).resolve().parents[1] / "bin/Debug/net8.0/Tide.dll"
+binary = Path(__file__).resolve().parents[1] / "bin/Debug/net10.0/Tide.dll"
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     proc = subprocess.Popen(["dotnet", binary, "daemon"], env=dict(os.environ, TIDE_DATA_DIR=directory))

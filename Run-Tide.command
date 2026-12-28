@@ -6,4 +6,4 @@ if [ -x ../.dotnet/dotnet ]; then
     export PATH="$DOTNET_ROOT:$PATH"
 fi
 dotnet build backend/Tide.csproj
-exec dotnet backend/bin/Debug/net8.0/Tide.dll desktop
+exec dotnet backend/bin/Debug/net10.0/Tide.dll desktop

@@ -42,7 +42,7 @@ Gjithçka është te `index.html`: stilet, teksti, të dhënat shembull (`MEM`) 
 
 ## Si të nisësh edhe pjesët e vërteta
 
-Duhet [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). Komandat jepen nga dosja kryesore e projektit.
+Duhet [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Komandat jepen nga dosja kryesore e projektit.
 
 **Programi Tide në Windows**, me arkiv prove të ndarë:
 

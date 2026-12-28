@@ -2,15 +2,15 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <MacBuild Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(RuntimeIdentifier)' != 'win-x64'">true</MacBuild>
-    <TargetFramework Condition="'$(MacBuild)' == 'true'">net8.0</TargetFramework>
-    <TargetFramework Condition="'$(MacBuild)' != 'true'">net8.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(MacBuild)' == 'true'">net10.0</TargetFramework>
+    <TargetFramework Condition="'$(MacBuild)' != 'true'">net10.0-windows</TargetFramework>
     <UseWPF Condition="'$(MacBuild)' != 'true'">true</UseWPF>
     <UseWindowsForms Condition="'$(MacBuild)' != 'true'">true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- From version 1.29 its Mac library sends usage data to Microsoft on its own. Check docs/Privacy.md of ONNX Runtime before updating. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
     <InternalsVisibleTo Include="Tide.Tests" />

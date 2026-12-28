@@ -9,7 +9,7 @@ Tide is a local-first activity archive for Windows and macOS. It captures visibl
   `day.js`, `memories.js`, `settings.js` and `auth.js` hold the parts a person uses. The font and
   the icon are served by Tide, so the dashboard works without an internet connection.
 - `prototip/` is a standalone preview of the design with sample data.
-- `backend/` contains the .NET 8 API, authentication, SQLite store, platform capture helpers and Windows packaging.
+- `backend/` contains the .NET 10 API, authentication, SQLite store, platform capture helpers and Windows packaging.
   `backend/Search/` holds the search: words, passages, the language model and how the results are ordered.
 
 The build embeds the frontend in the executable. Rebuild after changing either folder.
@@ -102,7 +102,7 @@ See [the project plan](plan.md) for commands, configuration, API routes, and cur
 
 ## Run on macOS
 
-Install the .NET 8 SDK and Xcode Command Line Tools. Double-click
+Install the .NET 10 SDK and Xcode Command Line Tools. Double-click
 `Run-Tide.command` or run `./Run-Tide.command` from the repository root.
 The desktop launcher opens a dedicated Chrome or Edge window. Without either browser it opens the local URL in the default browser.
 Keep Terminal open and press Ctrl+C to stop. There is no macOS tray icon.
