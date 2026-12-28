@@ -1,0 +1,24 @@
+@page
+@model ConnectModel
+@{
+    ViewData["Title"] = "Lidh kompjuterin";
+    ViewData["Scene"] = "dusk";
+}
+<section class="card narrow">
+    @if (ModelState.IsValid)
+    {
+        <h1>Lidhe këtë kompjuter</h1>
+        <ul class="items">
+            <li><span><small>Llogaria</small>@User.Identity!.Name</span></li>
+            <li><span><small>Kompjuteri</small>@(string.IsNullOrWhiteSpace(Model.Device) ? "Ky kompjuter" : Model.Device)</span></li>
+        </ul>
+        <form method="post"><button class="warm wide">Vazhdo te Tide</button></form>
+        <form method="post" asp-page-handler="Switch" asp-all-route-data="Model.Link"><button class="pill wide" style="margin-top:10px">Përdor një llogari tjetër</button></form>
+        <partial name="_Counted" />
+    }
+    else
+    {
+        <h1>Hap Tide në kompjuter</h1>
+        <p>Kjo faqe hapet nga vetë Tide kur hyn me llogari. Hape sërish që andej.</p>
+    }
+</section>

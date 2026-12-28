@@ -2,9 +2,19 @@
 @model VerifyEmailModel
 @{
     ViewData["Title"] = "Verifikimi i emailit";
+    ViewData["Scene"] = "dusk";
 }
-<section class="auth-card card border-0 shadow-sm mx-auto"><div class="card-body p-4 p-md-5 text-center">
-    <p class="eyebrow">@((Model.Success) ? "EMAILI U VERIFIKUA" : "VERIFIKIMI")</p><h1 class="h2">@Model.Message</h1>
-    @if (Model.Success) { <a class="btn btn-dark mt-3" asp-page="/Login">Hyr në Tide</a> }
-    else { <a class="btn btn-outline-dark mt-3" asp-page="/ResendVerification">Kërko një lidhje të re</a> }
-</div></section>
+<section class="card narrow center">
+    @if (Model.Success)
+    {
+        <h1>Emaili u verifikua</h1>
+        <p>Kthehu te dritarja ku u regjistrove: ajo vazhdon vetë. Ose hyr këtu.</p>
+        <a class="warm wide" style="margin-top:22px" asp-page="/Login">Hyr në Tide</a>
+    }
+    else
+    {
+        <h1>Lidhja nuk vlen më</h1>
+        <p>Ka skaduar ose është përdorur.</p>
+        <a class="pill" style="margin-top:22px" asp-page="/ResendVerification">Kërko një lidhje të re</a>
+    }
+</section>

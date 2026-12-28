@@ -31,5 +31,5 @@ public class ResendVerificationModel(UserManager<IdentityUser> users, IEmailSend
         return Page();
     }
 
-    public sealed class InputModel { [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = ""; }
+    public sealed class InputModel { [Required(ErrorMessage = "Shkruaj emailin."), EmailAddress(ErrorMessage = "Kjo nuk duket si adresë emaili."), StringLength(256)] public string Email { get; set; } = ""; }
 }

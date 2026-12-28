@@ -1,0 +1,57 @@
+@model ColumnChart
+@{
+    string N(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var most = Model.Columns.Max(x => x.Count);
+    var width = Math.Min(24, Model.Band - 4);
+    var every = Model.Weekly ? 2 : 5;
+}
+<figure>
+    <figcaption>@Model.Title</figcaption>
+    <div class="scroll">
+        <svg class="plot" viewBox="0 0 @ColumnChart.Width @ColumnChart.Height" role="img" tabindex="0" aria-label="@Model.Title, @(Model.Weekly ? "për javë" : "për ditë"). Shigjetat majtas e djathtas lexojnë vlerat.">
+            @for (var tick = 0; tick <= Model.Ceiling; tick += Model.Step)
+            {
+                <line class="@(tick == 0 ? "base" : null)" x1="@ColumnChart.Left" x2="@ColumnChart.Right" y1="@N(Model.Y(tick))" y2="@N(Model.Y(tick))" />
+                @:<text x="@(ColumnChart.Left - 8)" y="@N(Model.Y(tick) + 4)" text-anchor="end">@tick.ToString("N0")</text>
+            }
+            @for (var i = 0; i < Model.Columns.Count; i++)
+            {
+                var column = Model.Columns[i];
+                var left = ColumnChart.Left + Model.Band * i;
+                var x = left + (Model.Band - width) / 2;
+                var y = Model.Y(column.Count);
+                var r = Math.Min(4, ColumnChart.Bottom - y);
+                <g data-label="@column.Label" data-count="@column.Count.ToString("N0")">
+                    <rect class="hit" x="@N(left)" y="@ColumnChart.Top" width="@N(Model.Band)" height="@(ColumnChart.Bottom - ColumnChart.Top)" />
+                    @if (column.Count > 0)
+                    {
+                        <path class="@Model.Color" d="M@(N(x)) @(ColumnChart.Bottom)V@(N(y + r))q0 -@(N(r)) @(N(r)) -@(N(r))h@(N(width - 2 * r))q@(N(r)) 0 @(N(r)) @(N(r))V@(ColumnChart.Bottom)Z" />
+                    }
+                </g>
+                @if ((Model.Columns.Count - 1 - i) % every == 0)
+                {
+                    @:<text x="@N(left + Model.Band / 2)" y="@(ColumnChart.Bottom + 18)" text-anchor="middle">@column.First.ToString("dd.MM")</text>
+                }
+            }
+            @if (most > 0 && Model.Columns.FindLastIndex(x => x.Count == most) is var top)
+            {
+                @:<text x="@N(ColumnChart.Left + Model.Band * (top + .5))" y="@N(Model.Y(most) - 5)" text-anchor="middle">@most.ToString("N0")</text>
+            }
+        </svg>
+    </div>
+    <div class="tip" hidden></div>
+    <details>
+        <summary>Shiko si tabelë</summary>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>@(Model.Weekly ? "Java" : "Dita")</th><th class="n">@Model.Title</th></tr></thead>
+                <tbody>
+                    @foreach (var column in Enumerable.Reverse(Model.Columns))
+                    {
+                        <tr><td>@column.Label</td><td class="n">@column.Count.ToString("N0")</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+</figure>

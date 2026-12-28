@@ -7,7 +7,8 @@ using Tide.Cloud.Data;
 
 namespace Tide.Cloud.Services;
 
-// Keeps suspended accounts out, both at sign-in and when an existing cookie is revalidated.
+// Keeps suspended accounts out, both at sign-in and when an existing cookie is revalidated, and notes when
+// each person last signed in.
 public sealed class TideSignInManager(
     UserManager<IdentityUser> users,
     IHttpContextAccessor contextAccessor,
@@ -25,6 +26,15 @@ public sealed class TideSignInManager(
     {
         var user = await base.ValidateSecurityStampAsync(principal);
         return user is null || await IsSuspendedAsync(user) ? null : user;
+    }
+
+    // Every way of signing in ends here.
+    public override async Task SignInWithClaimsAsync(IdentityUser user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
+    {
+        await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims);
+        var profile = await db.ProfileAsync(user.Id);
+        profile.LastSignInAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
     }
 
     Task<bool> IsSuspendedAsync(IdentityUser user) => db.UserProfiles.AnyAsync(x => x.UserId == user.Id && x.Suspended);

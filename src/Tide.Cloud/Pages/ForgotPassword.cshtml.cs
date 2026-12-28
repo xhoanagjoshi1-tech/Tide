@@ -15,7 +15,7 @@ public class ForgotPasswordModel(UserManager<IdentityUser> users, IEmailSender e
     {
         if (!ModelState.IsValid) return Page();
         var user = await users.FindByEmailAsync(Input.Email.Trim());
-        if (user is not null && await users.IsEmailConfirmedAsync(user))
+        if (user is not null)
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
             var url = Url.Page("/ResetPassword", null, new { email = user.Email, token }, Request.Scheme)!;
@@ -23,5 +23,5 @@ public class ForgotPasswordModel(UserManager<IdentityUser> users, IEmailSender e
         }
         return RedirectToPage("/ForgotPasswordConfirmation");
     }
-    public sealed class InputModel { [Required, EmailAddress] public string Email { get; set; } = ""; }
+    public sealed class InputModel { [Required(ErrorMessage = "Shkruaj emailin."), EmailAddress(ErrorMessage = "Kjo nuk duket si adresë emaili.")] public string Email { get; set; } = ""; }
 }

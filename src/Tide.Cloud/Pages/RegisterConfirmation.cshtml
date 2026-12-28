@@ -2,10 +2,32 @@
 @model RegisterConfirmationModel
 @{
     ViewData["Title"] = "Verifiko emailin";
+    ViewData["Scene"] = "dusk";
 }
-<section class="auth-card card border-0 shadow-sm mx-auto"><div class="card-body p-4 p-md-5 text-center">
-    <p class="eyebrow">NJË HAP I FUNDIT</p><h1 class="h2">Kontrollo emailin</h1>
-    <p class="text-secondary">Dërguam një lidhje verifikimi te <strong>@Model.Email</strong>. Hape lidhjen për të hyrë në llogari.</p>
-    <a class="btn btn-outline-dark" asp-page="/Login">Kthehu te hyrja</a>
-    <p class="text-secondary mt-3 mb-0">Nuk erdhi? <a asp-page="/ResendVerification">Dërgoje sërish</a>.</p>
-</div></section>
+<section class="card narrow center">
+    <h1>Kontrollo emailin</h1>
+    <p>Të dërguam një lidhje@(Model.Email is { } email ? $" te {email}" : "").</p>
+    @if (Model.Email is not null)
+    {
+        <p class="quiet" role="status">Hape nga cilado pajisje. Kjo faqe vazhdon vetë.</p>
+    }
+    <div class="links">
+        <a asp-page="/ResendVerification">Nuk erdhi? Dërgoje sërish</a>
+        <a asp-page="/Login">Kthehu te hyrja</a>
+    </div>
+</section>
+@if (Model.Email is not null)
+{
+    @section Scripts {
+        <script>
+            const look = async () => {
+                try {
+                    const answer = await fetch('?handler=Status', { cache: 'no-store' });
+                    if (answer.ok && (await answer.json()).confirmed) return location.replace('?handler=Continue');
+                } catch { }
+                setTimeout(look, 3000);
+            };
+            setTimeout(look, 3000);
+        </script>
+    }
+}

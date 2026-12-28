@@ -1,18 +1,93 @@
 @page
 @model AdminModel
 @{
-    ViewData["Title"] = "Administrimi";
+    ViewData["Title"] = "Paneli i themeluesve";
+    string Day(DateTime? time) => time?.ToString("dd.MM.yyyy") ?? "–";
+    var headers = new[] { ("email", "Emaili", false), ("", "Regjistruar", false), ("hyrja", "Hyrja e fundit", false), ("aktiv", "Aktiv më", false), ("dite", "Ditë aktive", true), ("ore", "Orë", true), ("kerkime", "Kërkime", true) };
 }
-<p class="eyebrow">TIDE · ADMIN</p>
-<h1>Kontrolli i platformës</h1>
-<div class="row g-3 my-3">
-    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-secondary">Llogari</div><strong class="fs-2">@Model.TotalUsers</strong></div></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-secondary">Email i verifikuar</div><strong class="fs-2">@Model.VerifiedUsers</strong></div></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-secondary">Abonime aktive</div><strong class="fs-2">@Model.ActiveSubscriptions</strong></div></div></div>
-</div>
-<section class="card border-0 shadow-sm"><div class="card-body"><h2 class="h4">Llogaritë e fundit</h2>
-<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Email</th><th>Verifikuar</th><th>Plan</th><th>Statusi</th></tr></thead><tbody>
-@foreach (var user in Model.RecentUsers) { <tr><td>@user.Email</td><td>@(user.EmailConfirmed ? "Po" : "Jo")</td><td>@user.Plan</td><td>@(user.Suspended ? "Pezulluar" : "Aktive")</td></tr> }
-</tbody></table></div>
-<p class="small text-secondary mb-0">Ky panel nuk lexon ose shfaq përmbajtjen e arkivave lokale.</p>
-</div></section>
+<h1>Përdoruesit e Tide</h1>
+<section class="tiles" aria-label="Shifrat kryesore">
+    @foreach (var (label, value, note) in Model.Tiles)
+    {
+        <div class="tile"><span>@label</span><strong>@value</strong>@if (note != "") { <span>@note</span> }</div>
+    }
+</section>
+<nav class="row" aria-label="Periudha" style="justify-content:flex-start">
+    <a class="pill @(Model.Weekly ? "" : "on")" aria-current="@(Model.Weekly ? null : "true")" asp-page="/Admin" asp-all-route-data="@Model.Link(range: "dite")">30 ditë</a>
+    <a class="pill @(Model.Weekly ? "on" : "")" aria-current="@(Model.Weekly ? "true" : null)" asp-page="/Admin" asp-all-route-data="@Model.Link(range: "jave")">12 javë</a>
+</nav>
+<section class="charts">
+    <partial name="_Columns" model="Model.Active" />
+    <partial name="_Columns" model="Model.Registered" />
+</section>
+<section class="users">
+    <form class="row" method="get">
+        <input type="hidden" name="range" value="@Model.Range" /><input type="hidden" name="sort" value="@Model.Sort" />
+        <input class="field" type="search" name="q" value="@Model.Q" placeholder="Kërko me email" aria-label="Kërko me email" />
+        <button class="pill">Kërko</button>
+        <span class="quiet small">@(Model.Found == 1 ? "1 përdorues" : $"{Model.Found:N0} përdorues") · ditët, orët dhe kërkimet: @Model.Span</span>
+    </form>
+    <div class="scroll">
+        <table>
+            <thead><tr>
+                @foreach (var (key, name, number) in headers)
+                {
+                    <th class="@(number ? "n" : null)"><a asp-page="/Admin" asp-all-route-data="@Model.Link(sort: key)" aria-current="@((Model.Sort ?? "") == key ? "true" : null)">@name@((Model.Sort ?? "") == key ? (key == "email" ? " ↑" : " ↓") : "")</a></th>
+                }
+                <th>Tide</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var user in Model.Users)
+                {
+                    var notes = new[] { user.Google ? "Google" : "me fjalëkalim", user.Verified ? "" : "i paverifikuar", user.Suspended ? "i pezulluar" : "" }.Where(x => x != "");
+                    <tr>
+                        <td>@user.Email<br /><small>@string.Join(" · ", notes)</small></td>
+                        <td>@Day(user.Registered)</td>
+                        <td>@Day(user.SignedIn)</td>
+                        <td>@(user.LastActive?.ToString("dd.MM.yyyy") ?? "–")</td>
+                        <td class="n">@user.Days</td>
+                        <td class="n">@((user.Minutes / 60.0).ToString("N1"))</td>
+                        <td class="n">@user.Searches.ToString("N0")</td>
+                        <td>@(string.IsNullOrEmpty(user.Version) ? "–" : user.Version) <small>@(user.Platform switch { "windows" => "Windows", "macos" => "Mac", _ => "" })</small></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.Pages > 1)
+    {
+        <nav class="row" aria-label="Faqet" style="margin:14px 0 0">
+            @if (Model.P > 1) { <a class="pill" asp-page="/Admin" asp-all-route-data="@Model.Link(page: Model.P - 1)">Më të rinjtë</a> }
+            <span class="quiet small">Faqja @Model.P nga @Model.Pages</span>
+            @if (Model.P < Model.Pages) { <a class="pill" asp-page="/Admin" asp-all-route-data="@Model.Link(page: Model.P + 1)">Të tjerët</a> }
+        </nav>
+    }
+</section>
+<p class="quiet small">Koha dhe kërkimet vijnë vetëm nga kompjuterat ku dërgimi i numrave është i ndezur.</p>
+@section Scripts {
+<script>
+document.querySelectorAll('figure').forEach(figure => {
+    const plot = figure.querySelector('.plot'), tip = figure.querySelector('.tip'), columns = [...plot.querySelectorAll('g')];
+    let at = columns.length;
+    const show = i => {
+        at = Math.max(0, Math.min(columns.length - 1, i));
+        const { label, count } = columns[at].dataset, value = document.createElement('b'), day = document.createElement('span');
+        value.textContent = count; day.textContent = label; tip.replaceChildren(value, day); tip.hidden = false;
+        columns.forEach((column, n) => column.classList.toggle('on', n === at));
+        const box = columns[at].getBoundingClientRect(), frame = figure.getBoundingClientRect(), half = tip.offsetWidth / 2;
+        tip.style.left = Math.max(half + 4, Math.min(frame.width - half - 4, box.left + box.width / 2 - frame.left)) + 'px';
+        tip.style.top = box.top - frame.top + 14 + 'px';
+    };
+    const hide = () => { tip.hidden = true; columns.forEach(column => column.classList.remove('on')); };
+    columns.forEach((column, i) => column.addEventListener('pointermove', () => show(i)));
+    plot.addEventListener('pointerleave', hide);
+    plot.addEventListener('blur', hide);
+    plot.addEventListener('keydown', event => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (!step) return event.key === 'Escape' && hide();
+        event.preventDefault();
+        show(at + step);
+    });
+});
+</script>
+}

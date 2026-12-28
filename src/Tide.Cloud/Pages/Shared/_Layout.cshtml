@@ -1,52 +1,44 @@
-﻿<!DOCTYPE html>
+@inject IAuthorizationService Authorization
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var founder = signedIn && (await Authorization.AuthorizeAsync(User, "Founder")).Succeeded;
+}
+<!DOCTYPE html>
 <html lang="sq">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Tide.Cloud</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Tide.Cloud.styles.css" asp-append-version="true" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Tide</title>
+    <link rel="icon" href="~/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@ViewData["Scene"]">
+    <div class="scene" aria-hidden="true">
+        <div class="sky"><div class="sun"><i></i><i></i></div></div>
+        <svg class="wave back" viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 60Q150 10 300 60T600 60 900 60 1200 60 1500 60 1800 60 2100 60 2400 60V120H0Z" /></svg>
+        <svg class="wave" viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 70Q200 30 400 70T800 70 1200 70 1600 70 2000 70 2400 70V120H0Z" /></svg>
+    </div>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand fw-semibold" asp-area="" asp-page="/Index">TIDE</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Index">Kryefaqja</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Pricing">Planet</a>
-                        </li>
-                    </ul>
-                    <partial name="_LoginPartial" />
-                </div>
-            </div>
+        <a class="brand" asp-page="/Index"><img src="~/icon.svg" alt="" width="30" height="30" />Tide</a>
+        <nav>
+            <a asp-page="/Pricing">Planet</a>
+            @if (founder)
+            {
+                <a asp-page="/Admin">Paneli</a>
+            }
+            @if (signedIn)
+            {
+                <a asp-page="/Account">Llogaria</a>
+                <form method="post" asp-page="/Logout"><button>Dil</button></form>
+            }
+            else
+            {
+                <a asp-page="/Login">Hyr</a>
+            }
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-        &copy; 2026 - Tide - Arkivi personal qëndron lokalisht.
-        </div>
-    </footer>
-
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-
+    <main>@RenderBody()</main>
+    <footer><span>Arkivi yt qëndron në kompjuterin tënd.</span><a asp-page="/Privacy">Çfarë ruajmë</a></footer>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

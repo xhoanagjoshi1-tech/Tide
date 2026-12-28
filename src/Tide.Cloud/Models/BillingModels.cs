@@ -5,6 +5,7 @@ public class UserProfile
     public string UserId { get; set; } = "";
     public string PlanKey { get; set; } = "free";
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? LastSignInAtUtc { get; set; }
     public bool Suspended { get; set; }
 }
 
@@ -49,9 +50,23 @@ public class TideDevice
     public string UserId { get; set; } = "";
     public string DeviceId { get; set; } = "";
     public string DeviceName { get; set; } = "";
+    public string Platform { get; set; } = "";
+    public string AppVersion { get; set; } = "";
+    // SHA-256 of the key Tide keeps on that computer. The key itself is never stored here.
+    public string TokenHash { get; set; } = "";
     public DateTime RegisteredAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime LastSeenAtUtc { get; set; } = DateTime.UtcNow;
     public bool Revoked { get; set; }
+}
+
+// How much Tide was used on one computer in one day. Only counts: never texts, titles, pages or programs.
+public class UsageDay
+{
+    public string UserId { get; set; } = "";
+    public string DeviceId { get; set; } = "";
+    public DateOnly Day { get; set; }
+    public int Minutes { get; set; }
+    public int Searches { get; set; }
 }
 
 public class TideOrganization
