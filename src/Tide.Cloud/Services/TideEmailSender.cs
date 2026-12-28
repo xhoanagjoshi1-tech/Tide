@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity.UI.Services;
 
 namespace Tide.Cloud.Services;
@@ -11,7 +12,7 @@ public sealed class TideEmailSender(IConfiguration configuration, IHostEnvironme
         var mode = configuration["Mail:Mode"] ?? (environment.IsDevelopment() ? "console" : "smtp");
         if (mode.Equals("console", StringComparison.OrdinalIgnoreCase))
         {
-            logger.LogWarning("Development email to {Email}: {Subject}\n{Body}", email, subject, htmlMessage);
+            logger.LogWarning("Development email to {Email}: {Subject}\n{Body}", email, subject, Readable(htmlMessage));
             return;
         }
 
@@ -30,4 +31,8 @@ public sealed class TideEmailSender(IConfiguration configuration, IHostEnvironme
             await smtp.SendMailAsync(message);
         }
     }
+
+    // The console shows the bare address, so it can be copied into a browser as it is.
+    public static string Readable(string html) => WebUtility.HtmlDecode(
+        Regex.Replace(Regex.Replace(html, "<a href=\"([^\"]*)\">[^<]*</a>", "$1"), "</?p>", "\n")).Trim();
 }

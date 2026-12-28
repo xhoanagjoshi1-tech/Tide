@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Tide.Cloud.Services;
 
 namespace Tide.Cloud.Tests;
 
@@ -144,6 +145,10 @@ public class SignInTests(CloudSite site) : IClassFixture<CloudSite>
         await CloudSite.Submit(browser, "/Account", "/Logout");
         Assert.False(await Inside(browser));
     }
+
+    [Fact]
+    public void Link_in_the_console_can_be_copied() => Assert.Equal("Hap:\n\nhttp://localhost/VerifyEmail?userId=1&token=a%2Bb",
+        TideEmailSender.Readable("<p>Hap:</p><p><a href=\"http://localhost/VerifyEmail?userId=1&amp;token=a%2Bb\">Verifiko</a></p>"));
 
     [Theory]
     [InlineData("/")]

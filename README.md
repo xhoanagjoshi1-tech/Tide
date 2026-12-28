@@ -90,7 +90,7 @@ backend/packaging/release.ps1
 
 To try an update before publishing it, set `TIDE_UPDATES` to a folder or a web address with these files before starting an installed Tide.
 
-To try the sign-in, start the portal with `dotnet run --project src/Tide.Cloud --launch-profile http`. In a second window set `$env:TIDE_PORTAL = "http://localhost:5170"` and, to leave your own archive alone, `$env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"`. Then run `dotnet run --project backend/Tide.csproj -- desktop`. The link that confirms the email appears in the window of the portal.
+To try the sign-in, start the portal with `dotnet run --project src/Tide.Cloud --launch-profile http`. In a second window set `$env:TIDE_PORTAL = "http://localhost:5170"` and, to leave your own archive alone, `$env:TIDE_DATA_DIR = "$env:TEMP\tide-prove"`. Then run `dotnet run --project backend/Tide.csproj -- desktop`. The link that confirms the email appears in the window of the portal. To see the founders' dashboard at `/Admin`, set `$env:Founders__Emails` to your email before you start the portal.
 
 See [the project plan](plan.md) for commands, configuration, API routes, and current limitations.
 
