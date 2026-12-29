@@ -56,10 +56,12 @@ Version 0.2 came as a ZIP file and does not update itself. Before installing thi
 
 ## Privacy
 
-- Passwords, API keys, tokens, private keys, payment cards, IBANs and US social security numbers that Tide recognises are replaced with a marker before text is stored. Recognition is pattern based, so it cannot catch every secret. Names, email addresses and phone numbers are kept.
-- In browsers Tide archives a page only when it can read the page's address. Private windows are skipped. Banks, password managers and sign-in pages are excluded by default; edit the list under **Cilësimet**, **Privatësia** or in `excluded-sites.txt`. The check uses the address of the page itself, so an excluded site shown in a frame inside another page is still read.
+- Passwords, API keys, tokens, private keys, payment cards, IBANs, Albanian personal numbers and US social security numbers that Tide recognises are replaced with a marker before text is stored. Recognition is pattern based, so it cannot catch every secret. The personal number of a foreign resident looks like a business number, so it is replaced only right after a label such as `Numri personal` or `NID`. Names, email addresses and phone numbers are kept.
+- In browsers Tide archives a page only when it can read the page's address. Private windows are skipped. Banks, password managers, sign-in pages, e-Albania, the tax office, Gmail and WhatsApp are excluded by default; edit the list under **Cilësimet**, **Privatësia** or in `excluded-sites.txt`. The check uses the address of the page itself, so an excluded site shown in a frame inside another page is still read.
 - Addresses are stored without fragments and without query values, except harmless ones such as a search term.
 - Captures are kept until you delete them, or for the period chosen under **Privatësia**. Tide says how many captures a shorter period erases before it is saved. You can also delete any range of days there, or a single memory. Tide never captures its own dashboard. Deleted text is overwritten in the database file.
+- The archive is not encrypted yet. Anyone who can use your account on this computer can open it.
+- **Kopjo numrat e provës** under **Programi** copies the minutes and searches of the last 14 days, so that a tester can send them. The button only copies and sends nothing.
 - An archive from an earlier version is upgraded on first start. Secrets found in old captures are masked then too.
 
 ## Search by meaning
@@ -86,7 +88,7 @@ dotnet test Tide.sln
 backend/packaging/release.ps1
 ```
 
-`release.ps1` builds the installer and the update files in `artifacts/release` with [Velopack](https://docs.velopack.io) and publishes nothing. The version is in `backend/Tide.csproj`. To publish, raise the version, run the script and add every file from `artifacts/release` to a GitHub release named after it. Installed copies find it on their own. Keep the earlier files in the folder, so the script can also build the small update that contains only the changes.
+`release.ps1` builds the installer and the update files in `artifacts/release` with [Velopack](https://docs.velopack.io) and publishes nothing. The version is in `backend/Tide.csproj`. To publish, raise the version, run the script and add every file from `artifacts/release` to a GitHub release named after it. Installed copies find it on their own, without signing in to GitHub, so this repository must stay public. Before making it private, move the releases to a public one and change `Latest` in `backend/Windows/Updates.cs`; copies that are already installed keep asking the old address. Keep the earlier files in the folder, so the script can also build the small update that contains only the changes.
 
 To try an update before publishing it, set `TIDE_UPDATES` to a folder or a web address with these files before starting an installed Tide.
 

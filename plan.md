@@ -45,7 +45,7 @@ tide wipe
 
 ## Mjetet MCP
 
-`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/app`, `/app/look`, `/app/restart`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
+`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/counts`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/app`, `/app/look`, `/app/restart`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
 
 API-ja përgjigjet vetëm kur kërkesa vjen me adresën `127.0.0.1` ose `localhost` dhe portën e saj. Kërkesat trajtohen njëkohësisht, ndaj një fshirje e madhe nuk i ndal të tjerat.
 

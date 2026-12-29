@@ -180,6 +180,11 @@ static class LocalApi
                 var (apps, days) = store.Time(first, last);
                 await Write(res,new { apps, days }); return;
             }
+            if (path == "/counts" && req.HttpMethod == "GET")
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                await Write(res,new { version=Version, days=store.Counts(today.AddDays(-13), today) }); return;
+            }
             if (path == "/tasks" && req.HttpMethod == "POST")
             {
                 using var body = await JsonDocument.ParseAsync(req.InputStream);

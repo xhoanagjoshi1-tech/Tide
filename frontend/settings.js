@@ -235,6 +235,15 @@ update.onclick = () => attempt(async () => {
   toast('Tide po riniset me versionin e ri. Faqja kthehet vetë.');
 }, update);
 
+// The numbers of a trial. The person copies them and decides whether to send them.
+$('copyCounts').onclick = ({ currentTarget: button }) => attempt(async () => {
+  const { version, days } = await request('/counts'), active = days.filter(x => x.minutes || x.searches), sum = name => active.reduce((total, x) => total + x[name], 0);
+  const lines = active.map(x => `${x.day}: ${count(x.minutes, 'minutë', 'minuta')}, ${count(x.searches, 'kërkim', 'kërkime')}`);
+  try { await navigator.clipboard.writeText([`Tide ${version}, 14 ditët e fundit`, `Ditë me përdorim: ${active.length}`, `Gjithsej: ${count(sum('minutes'), 'minutë', 'minuta')}, ${count(sum('searches'), 'kërkim', 'kërkime')}`, ...lines].join('\n')); }
+  catch { return toast('Numrat nuk u kopjuan. Provo sërish.'); }
+  saved(button, 'Numrat u kopjuan');
+}, button);
+
 // ---------- Feel ----------
 toggle($('sound'), soundOn());
 $('sound').onclick = ({ currentTarget: button }) => {

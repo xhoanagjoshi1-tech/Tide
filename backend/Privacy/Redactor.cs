@@ -29,6 +29,13 @@ static class Redactor
     static readonly Regex Ibans = new(@"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,}\b", Options);
     static readonly Regex DigitRuns = new(@"\b\d(?:[ \u00A0-]?\d){12,}\b", Options);
     static readonly Regex SocialSecurity = new(@"\b\d{3}-\d{2}-\d{4}\b", Options);
+    // The Albanian personal number holds the birth date: decade and year, month (women have 50 more) and day.
+    // The NIPT of a business looks the same but its months start at 13, so it stays searchable.
+    static readonly Regex AlbanianNumbers = new(@"\b[A-T]\d(?:0[1-9]|1[0-2]|5[1-9]|6[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[A-W]\b", Options | RegexOptions.IgnoreCase);
+    // Foreign residents have 30 more in the month. The NIPT of many businesses falls there too, so a label must stand before the number.
+    static readonly Regex ForeignNumbers = new(
+        @"(?:\b(?:num(?:[ëe]r|ri[nt]?)|nr\.?)\s*personal|\bpersonal\s+(?:number|no\.?|id)|\bNID)[^\p{L}\p{N}]{0,10}" +
+        @"(?<value>[A-T]\d(?:3[1-9]|4[0-2]|8[1-9]|9[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[A-W])\b", Options | RegexOptions.IgnoreCase);
 
     public static string Clean(string text)
     {
@@ -43,6 +50,8 @@ static class Redactor
         text = KeyFields.Replace(text, m => m.Groups["value"].Value is { Length: >= 12 } v && v.Any(char.IsAsciiDigit) ? HideValue(m, Key) : m.Value);
         text = Ibans.Replace(text, m => HideSections(m.Value, Iban, 15, 34, IsIban));
         text = DigitRuns.Replace(text, m => HideSections(m.Value, Card, 13, 19, IsCard));
+        text = AlbanianNumbers.Replace(text, PersonalNumber);
+        text = ForeignNumbers.Replace(text, m => HideValue(m, PersonalNumber));
         return SocialSecurity.Replace(text, PersonalNumber);
     }
 

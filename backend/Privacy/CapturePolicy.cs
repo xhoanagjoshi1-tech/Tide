@@ -21,7 +21,10 @@ static class CapturePolicy
         "n26.com", "payoneer.com", "paypal.com", "revolut.com", "wise.com",
         "1password.com", "bitwarden.com", "dashlane.com", "keepersecurity.com", "lastpass.com", "nordpass.com",
         "pass.proton.me", "passwords.google.com",
-        "accounts.google.com", "appleid.apple.com", "login.live.com", "login.microsoftonline.com"
+        "accounts.google.com", "appleid.apple.com", "login.live.com", "login.microsoftonline.com",
+        "e-albania.al", "tatime.gov.al",
+        // Private conversations stay out while the archive is not encrypted. The person can remove them from the list.
+        "mail.google.com", "web.whatsapp.com"
     };
 
     static readonly string[] SecretApps = { "1password", "bitwarden", "dashlane", "enpass", "keepass", "lastpass", "nordpass", "protonpass" };

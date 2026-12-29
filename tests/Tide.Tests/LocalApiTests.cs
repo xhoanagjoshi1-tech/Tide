@@ -193,6 +193,16 @@ public class LocalApiTests(RunningApi api) : IClassFixture<RunningApi>
     public async Task Unknown_path_is_not_found(string path) => Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync(path)).StatusCode);
 
     [Fact]
+    public async Task Counts_for_a_tester_hold_only_numbers()
+    {
+        var data = await api.Client.GetFromJsonAsync<JsonObject>("/counts");
+        var days = data!["days"]!.AsArray();
+        Assert.Equal(14, days.Count);
+        Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), (string)days[^1]!["day"]!);
+        Assert.All(days, x => Assert.Equal(["day", "minutes", "searches"], x!.AsObject().Select(y => y.Key)));
+    }
+
+    [Fact]
     public async Task Privacy_settings_are_saved_and_checked()
     {
         var saved = await api.Client.PostAsJsonAsync("/privacy", new { sites = new[] { "https://spitali.al/x" }, retentionDays = 90 });
