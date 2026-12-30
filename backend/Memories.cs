@@ -103,7 +103,7 @@ partial class Store
 
     // Removes every capture of the memory, because each one holds a version of the same text.
     public int DeleteMemory(long id) => MemoryOf(id, out _) is not { } captures ? 0 :
-        Delete($"id IN ({string.Join(',', captures.Select(x => x.Id))})", "0", "", "");
+        Delete($"id IN ({string.Join(',', captures.Select(x => x.Id))})", "0", "0", "", "");
 
     public long CountOlder(int days) => days <= 0 ? 0 :
         (long)Run("SELECT COUNT(*) FROM snapshots WHERE last_seen_at < $p0", Day(DateTime.Today.AddDays(-days))).ExecuteScalar()!;

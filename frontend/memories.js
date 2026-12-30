@@ -12,7 +12,7 @@ let days = [], older = false, storyteller = false, start = today(), topic = null
 let reading = 0;                   // number of the newest list request, so that late answers are ignored
 const whole = new Set();           // days that show every bubble
 const leaving = new Set();         // memories that disappear while their deletion can still be undone
-export const changed = { list() {} };
+export const changed = { list() {}, search() {} };
 export const loadedDays = () => days.map(x => x.day);
 
 const nameOf = (day, memory) => `${day}|${memory.app}|${memory.title.toLowerCase()}`;
@@ -192,7 +192,7 @@ async function fromFacts({ day, memories }) {
 // ---------- One memory ----------
 const neighbour = (memory, when) => memory ? `<button class="liq" data-id="${memory.id}" style="--c:${appColor(memory.app)};--size:44px"><span class="orb"></span><span><small>${when}, ${clock(memory.at)}</small><b>${esc(memory.title)}</b></span></button>` : '';
 
-async function openMemory(id, from, words = [], passage = '') {
+export async function openMemory(id, from, words = [], passage = '') {
   const at = middle(from.querySelector?.('.orb') || from), memory = await request('/memory?id=' + id), { moments } = memory, day = memory.at.slice(0, 10);
   let place = moments.findIndex(x => x.id === id);
   openSheet(`<p class="meta">${esc(appName(memory.app))}, ${dayName(day).toLowerCase()} në <span id="moment">${clock(memory.at)}</span></p>
@@ -217,6 +217,8 @@ async function openMemory(id, from, words = [], passage = '') {
     $('around').innerHTML = neighbour(previous, 'Më parë') + neighbour(next, 'Më pas');
   };
   show(memory);
+  // The passage an answer or a search came from can be far down.
+  if (passage) setTimeout(() => $('captured')?.querySelector('mark')?.scrollIntoView({ block: 'center', behavior: view.calm ? 'auto' : 'smooth' }), view.calm ? 0 : 700);
   const slider = $('moments');
   if (!slider) return;
   // The same window through the day: each step is the text as it looked at that time.
@@ -334,7 +336,7 @@ $('aboutTopic').onclick = event => {
 // ---------- Search ----------
 const query = $('query'), found = $('found'), findings = $('findings');
 let asked = 0, hits = [], marks = [];
-export const closeSearch = () => { found.hidden = true; asked++; };
+export const closeSearch = () => { found.hidden = true; asked++; changed.search(); };
 $('searchForm').onsubmit = event => {
   event.preventDefault();
   const words = query.value.trim();
@@ -348,6 +350,7 @@ $('searchForm').onsubmit = event => {
     if (turn !== asked) return;
     ({ findings: hits, words: marks } = data);
     const title = hits.length ? count(hits.length, 'kujtim doli', 'kujtime dolën') + ' në sipërfaqe' : `Nuk gjeta asgjë për “${words}”`;
+    changed.search();
     found.hidden = false;
     found.scrollTop = 0;
     findings.innerHTML = `<h2>${esc(title)}</h2>` + (hits.length ? hits.map(x => `<button class="hit liq" data-id="${x.id}" style="--c:${appColor(x.app)};--size:52px"><span class="orb"></span><span>
@@ -366,7 +369,7 @@ found.onclick = event => {
   else if (event.target === found || event.target === findings) closeSearch();
 };
 addEventListener('keydown', event => {
-  if (found.hidden || !['ArrowDown', 'ArrowUp'].includes(event.key) || $('sheet').className === 'on') return;
+  if (found.hidden || findings.hidden || !['ArrowDown', 'ArrowUp'].includes(event.key) || $('sheet').className === 'on') return;
   const shown = all('.hit', findings), i = shown.indexOf(document.activeElement);
   event.preventDefault();
   (shown[clamp(i + (event.key === 'ArrowDown' ? 1 : -1), 0, shown.length - 1)] ?? query).focus();

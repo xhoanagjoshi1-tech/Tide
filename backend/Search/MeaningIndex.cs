@@ -43,7 +43,7 @@ partial class Store
         Run("PRAGMA wal_checkpoint(TRUNCATE)").ExecuteNonQuery();
     }
 
-    void AddByMeaning(sbyte[] meaning, string since, Dictionary<long, double> covered, Dictionary<(string, string, string), Candidate> found)
+    void AddByMeaning(sbyte[] meaning, string since, string until, Func<string, bool>? allowed, Dictionary<long, double> covered, Dictionary<(string, string, string), Candidate> found)
     {
         // The closest passage of each capture that was found by its words.
         using (var read = Run("SELECT id,vector FROM snapshot_passages JOIN passages ON id=passage_id WHERE snapshot_id=$p0", 0L))
@@ -65,13 +65,14 @@ partial class Store
                     if (closest.Count > Considered) closest.Dequeue();
                 }
 
-        using var places = Run("SELECT id,app,title,captured_at FROM snapshot_passages JOIN snapshots ON id=snapshot_id WHERE passage_id=$p0 AND captured_at >= $p1 ORDER BY snapshot_id DESC LIMIT 100", 0L, since);
+        using var places = Run("SELECT id,app,title,captured_at FROM snapshot_passages JOIN snapshots ON id=snapshot_id WHERE passage_id=$p0 AND captured_at >= $p1 AND captured_at < $p2 ORDER BY snapshot_id DESC LIMIT 100", 0L, since, until);
         while (closest.TryDequeue(out var passage, out var likeness))
         {
             places.Parameters[0].Value = passage;
             using var r = places.ExecuteReader();
             while (r.Read())
             {
+                if (allowed?.Invoke(r.GetString(1)) == false) continue;
                 var candidate = new Candidate
                 {
                     Id = r.GetInt64(0), App = r.GetString(1), Title = WindowTitle.Clean(r.GetString(2)), At = r.GetString(3),

@@ -22,8 +22,16 @@ static partial class Passages
         void Keep(string text, int words = 2) { if (Word().Matches(text).Count >= words) passages.TryAdd(Key(text), text); }
         // A title of two words, such as "Kutia hyrëse", says too little and would come up for unrelated questions.
         Keep(WindowTitle.Clean(title), words: 3);
+        foreach (var passage in Cut(body)) Keep(passage);
+        return passages;
+    }
+
+    // The whole text in order, with nothing left out.
+    public static List<string> Cut(string body)
+    {
+        var passages = new List<string>();
         var current = new StringBuilder();
-        void Close() { Keep(current.ToString()); current.Clear(); }
+        void Close() { if (current.Length > 0) passages.Add(current.ToString()); current.Clear(); }
         foreach (var line in body.Split('\n').SelectMany(Pieces))
         {
             if (current.Length + line.Length > Longest) Close();

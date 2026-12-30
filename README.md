@@ -6,12 +6,13 @@ Tide is a local-first activity archive for Windows and macOS. It captures visibl
 
 - `frontend/` contains the dashboard: one page (`index.html`, `style.css`) and plain browser modules.
   `app.js` starts it, `sea.js` draws the sky, sea and sun, `touch.js` answers every touch, and
-  `day.js`, `memories.js`, `settings.js` and `auth.js` hold the parts a person uses. The font and
+  `day.js`, `memories.js`, `chat.js`, `settings.js`, `permission.js` and `auth.js` hold the parts a person uses. The font and
   the icon are served by Tide, so the dashboard works without an internet connection.
 - `src/Tide.Cloud/` is the website with the accounts, the plans and the founders' dashboard. See [platform.md](platform.md).
 - `prototip/` is a standalone preview of the design with sample data.
 - `backend/` contains the .NET 10 API, dashboard access, SQLite store, platform capture helpers and Windows packaging.
   `backend/Search/` holds the search: words, passages, the language model and how the results are ordered.
+  `backend/Chat/` holds the questions to Claude: what it may look at, the answers and what is kept of them.
 
 The build embeds the frontend in the executable. Rebuild after changing either folder.
 The program needs no separate web server and no Node.js.
@@ -24,7 +25,8 @@ The dashboard is one vertical world. Today is the surface of the sea, older memo
 - **Memories**: one bubble for each page, document or conversation of a day, bigger when it was captured more often. Open one to read and copy its text, move through its versions during the day, or delete it. A deleted memory can be brought back for five seconds and is then erased from the disk.
 - **Topics**: names you describe yourself. Choosing one leaves only the memories that mention it.
 - **Search**: press Ctrl+K or ⌘K. Accents do not matter, and a word also finds its other forms: `Himarës` finds `Himarë`. With the model from the settings, Tide also finds memories that say the same thing in other words.
-- **Settings**: programs, how often Tide reads, excluded sites, how long captures are kept, deleting a period, search by meaning, the account, sounds and animations.
+- **Pyet Tide**: write a question in the search field, search, and press this button. The answer comes in words, and every numbered bubble opens the memory it came from. See [Questions to the archive](#questions-to-the-archive).
+- **Settings**: programs, how often Tide reads, excluded sites, how long captures are kept, deleting a period, search by meaning, questions to the archive, the account, sounds and animations.
 
 Entities found automatically, weekly summaries and reports for any range of dates are available through the command line and MCP.
 
@@ -64,11 +66,28 @@ Version 0.2 came as a ZIP file and does not update itself. Before installing thi
 - **Kopjo numrat e provës** under **Programi** copies the minutes and searches of the last 14 days, so that a tester can send them. The button only copies and sends nothing.
 - An archive from an earlier version is upgraded on first start. Secrets found in old captures are masked then too.
 
+## Questions to the archive
+
+Claude, a service of Anthropic on the internet, answers questions about the archive. This is off until you allow it, before the first question or under **Cilësimet**, **Biseda me arkivin**. It needs a key from the [Claude Console](https://platform.claude.com/settings/keys) and is paid from the credit there. A Claude subscription does not include it. Tide asks `claude-haiku-5-5`; set `TIDE_CLAUDE_MODEL` before starting Tide to use another model.
+
+Claude does not get the archive. It asks Tide to search, to read one memory, to list a day or to add up the time, and Tide sends back what it found: at most 8 memories for a search, and about 60,000 characters for one question.
+
+- Your question, the last answers of the same conversation, and the parts that were found go to `api.anthropic.com`. **Çfarë iu dërgua Claude** under each answer shows these parts word for word.
+- Names, email addresses and phone numbers go as they are. Text is checked once more for the [secrets that Tide recognises](#privacy), also when an earlier version stored it.
+- Programs that are switched off under **Programe që mund të dërgohen** are not searched, listed or named. WhatsApp, Signal, Telegram, Viber and Messenger start switched off. This is about programs: the same service open in a browser counts as the browser, so exclude its address as well. Pages of excluded sites are not sent, also when they were captured before you excluded them.
+- Claude can only read. A page that was captured with instructions in it cannot make Tide change or send anything beyond these searches.
+- Anthropic [normally deletes what it receives within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), and keeps it longer when the law requires it or when it is flagged for breaking the usage rules.
+- Conversations stay in `tide.db` on this computer. Deleting a memory, a period or the whole archive also deletes the conversations that were sent any of it, and old ones leave with the period chosen under **Privatësia**.
+- The key is in `claude-key` in the archive folder. On Windows only your account on this computer can read it. On macOS it is a file that only you can open.
+- At most 50 questions a day are sent. Choose 20 or 100 under **Pyetje në ditë, më së shumti**. This counts questions, not money, so set a spending limit in the Claude Console too.
+
+An answer can still be wrong, so open its sources before you rely on it. The answers have been tested with a stand-in for Claude, not yet with the real model.
+
 ## Search by meaning
 
 Search by words always works. To also search by meaning, open **Cilësimet**, **Kërkimi sipas kuptimit** and download the model (124 MB, once). Tide fetches [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (Apache 2.0) from Hugging Face, always the same version, and keeps it only if its checksum is right. The request carries nothing about you or your archive.
 
-The model then runs on this computer with ONNX Runtime. Captured text and questions never leave it. Tide reads the archive in the background, newest captures first, and works a quarter of the time so the computer stays free. It uses about 180 MB of memory while it reads or answers and frees most of it a minute or two later. New captures are found by words at once and by meaning within about five minutes.
+The model then runs on this computer with ONNX Runtime. This search sends neither captured text nor what you look for anywhere. Tide reads the archive in the background, newest captures first, and works a quarter of the time so the computer stays free. It uses about 180 MB of memory while it reads or answers and frees most of it a minute or two later. New captures are found by words at once and by meaning within about five minutes.
 
 What the model has read is kept in `tide.db` as numbers, once for each different passage, and is deleted together with the text. **Hiqe modelin** removes the model and these numbers.
 

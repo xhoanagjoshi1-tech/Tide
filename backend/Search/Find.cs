@@ -69,8 +69,10 @@ partial class Store
     // The memories that best answer a question, by its words and, when the model has read it, by its meaning.
     // A window that is open every day brings at most three days, so that it does not hide the rest.
     // The words found are marked with the characters 1 and 2, which cannot be mistaken for captured text.
-    public List<Finding> Find(string question, sbyte[]? meaning = null, string since = "", int context = 30)
+    // Until is the first day that no longer counts. Allowed leaves out whole programs.
+    public List<Finding> Find(string question, sbyte[]? meaning = null, string since = "", int context = 30, string until = "", Func<string, bool>? allowed = null)
     {
+        if (until == "") until = "9999";
         var terms = Terms(question);
         if (terms.Count == 0) return [];
         var covered = Covered(terms);
@@ -83,7 +85,7 @@ partial class Store
                 if (found.Count == Considered) break;
                 read.Parameters[0].Value = id;
                 using var r = read.ExecuteReader();
-                if (!r.Read() || string.CompareOrdinal(r.GetString(2), since) < 0) continue;
+                if (!r.Read() || string.CompareOrdinal(r.GetString(2), since) < 0 || string.CompareOrdinal(r.GetString(2), until) >= 0 || allowed?.Invoke(r.GetString(0)) == false) continue;
                 var candidate = new Candidate { Id = id, App = r.GetString(0), Title = WindowTitle.Clean(r.GetString(1)), At = r.GetString(2), Words = words };
                 var window = (candidate.App, candidate.Title.ToUpperInvariant());
                 if (found.ContainsKey(candidate.Memory) || days.GetValueOrDefault(window) == DaysPerWindow) continue;
@@ -91,7 +93,7 @@ partial class Store
                 found[candidate.Memory] = candidate;
             }
         }
-        if (meaning != null) AddByMeaning(meaning, since, covered, found);
+        if (meaning != null) AddByMeaning(meaning, since, until, allowed, covered, found);
 
         var shown = new Dictionary<(string, string), int>();
         var match = Any(terms);

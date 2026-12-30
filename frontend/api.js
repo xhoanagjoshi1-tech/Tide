@@ -6,7 +6,7 @@ export const session = {
   end() { sessionStorage.removeItem(SESSION); }
 };
 
-export async function request(path, data, options) {
+async function send(path, data, options) {
   let response;
   try {
     response = await fetch(path, {
@@ -16,14 +16,27 @@ export async function request(path, data, options) {
       cache: 'no-store',
       ...options
     });
-  } catch {
+  } catch (error) {
+    if (options?.signal?.aborted) throw error;
     throw Error('Nuk u lidhëm me Tide. Kontrollo nëse programi po punon.');
   }
   if (response.status === 401 && !path.startsWith('/auth/')) {
     location.replace('/'); // The gate says whether to sign in or to open Tide again.
     return new Promise(() => {}); // The page is leaving, so nobody should act on this answer.
   }
-  const result = await response.json();
-  if (!response.ok) throw Object.assign(Error(result.error || 'Kërkesa dështoi.'), { status: response.status });
-  return result;
+  if (!response.ok) throw Object.assign(Error((await response.json()).error || 'Kërkesa dështoi.'), { status: response.status });
+  return response;
+}
+export const request = async (path, data, options) => (await send(path, data, options)).json();
+
+// An answer that arrives piece by piece, one line for each piece. Stopping the signal also stops the work behind it.
+export async function* pieces(path, data, signal) {
+  const reader = (await send(path, data, { signal })).body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = '', done = false; !done;) {
+    const part = await reader.read();
+    done = part.done;
+    const lines = (rest + (part.value ?? '')).split('\n');
+    rest = done ? '' : lines.pop();
+    for (const line of lines) if (line) yield JSON.parse(line);
+  }
 }

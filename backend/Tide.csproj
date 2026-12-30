@@ -18,6 +18,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- The official library for Claude. It sends nothing on its own: tracing goes only to a listener that Tide does not have. -->
+    <PackageReference Include="Anthropic" Version="13.25.0" />
     <!-- From version 1.29 its Mac library sends usage data to Microsoft on its own. Check docs/Privacy.md of ONNX Runtime before updating. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.28.0" />
     <InternalsVisibleTo Include="Tide.Tests" />

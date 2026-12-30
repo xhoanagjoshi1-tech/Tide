@@ -64,7 +64,8 @@ addEventListener('click', event => {
 // ---------- Time in programs ----------
 const RANGES = [[0, 'Dita'], [6, '7 ditë'], [29, '30 ditë']];
 const WAVE = '<svg viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M0 10q25-10 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V200H0z"/></svg>';
-export async function openTime(day, from, at = middle(from)) {
+// The period ends with the day and starts some days before it.
+export async function openTime(day, from, at = middle(from), before = 0) {
   openSheet('<p class="meta" id="timeRange"></p><h2 id="timeTotal">…</h2><div class="segments" id="timeChoice" role="radiogroup" aria-label="Periudha"></div><p id="timeStory"></p><div class="tubes" id="tubes"></div>', { at, color: '#5cc8ff', from });
   let wanted = 0;
   const load = back => attempt(async () => {
@@ -80,8 +81,9 @@ export async function openTime(day, from, at = middle(from)) {
     $('tubes').innerHTML = [...shown.map(x => [appName(x.app), x.seconds, appColor(x.app)]), ...rest ? [['Të tjera', rest, '#9fb6bd']] : []].map(([name, seconds, color], i) =>
       `<div><span class="tube"><i style="--c:${color};--level:${(100 - seconds / most * 88).toFixed(0)}%;--n:${i}">${WAVE}</i></span>${esc(name)}<small>${duration(seconds)}</small></div>`).join('');
   });
-  segments($('timeChoice'), RANGES, 0, (value, set) => { set(value); load(+value); });
-  load(0);
+  const ranges = RANGES.some(([length]) => length === before) ? RANGES : [...RANGES, [before, `${before + 1} ditë`]];
+  segments($('timeChoice'), ranges, before, (value, set) => { set(value); load(+value); });
+  load(before);
 }
 
 // ---------- Tasks ----------

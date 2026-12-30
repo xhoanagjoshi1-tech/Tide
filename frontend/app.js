@@ -8,6 +8,8 @@ import { enter, showAccount } from './auth.js';
 import * as day from './day.js';
 import * as memories from './memories.js';
 import * as settings from './settings.js';
+import { loadPermission } from './permission.js';
+import './chat.js';
 
 const page = document.body.classList;
 
@@ -129,7 +131,7 @@ async function start() {
   const { info, wasAtGate } = await enter();
   if (info.mac) $('customApp').querySelector('input').placeholder = 'Bundle ID, p.sh. com.apple.TextEdit';
   await settings.loadApps(); // Names of programs are needed by everything below.
-  await Promise.all([refreshRecorder(), day.loadToday(), memories.loadTopics(), memories.loadDays(), settings.loadPrivacy(), settings.countPeriod(), settings.loadModel(), settings.loadProgram()]);
+  await Promise.all([refreshRecorder(), day.loadToday(), memories.loadTopics(), memories.loadDays(), settings.loadPrivacy(), settings.countPeriod(), settings.loadModel(), settings.loadProgram(), loadPermission()]);
   showAccount(info);
   $('gate').classList.add('bye');
   await wait(wasAtGate && !view.calm ? 300 : 0);

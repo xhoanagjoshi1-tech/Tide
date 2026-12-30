@@ -14,7 +14,7 @@ static class LocalApi
     static readonly string TokenPath = Path.Combine(Root, "api-token");
     static readonly string PortPath = Path.Combine(Root, "effective-port");
     // The dashboard reads camelCase names; records such as EntityInfo would otherwise be sent as PascalCase.
-    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    internal static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static readonly string Version = typeof(LocalApi).Assembly.GetName().Version!.ToString(3);
 
@@ -112,6 +112,11 @@ static class LocalApi
             if (path == "/ticket" && req.HttpMethod == "POST") { await Write(res, new { ticket=auth.Ticket() }); return; }
             using var store = new Store();
             if (path == "/find") store.CountSearch();
+            if (path.StartsWith("/chat", StringComparison.Ordinal) && await ChatApi.Handle(context, store, path, shutdown.Token) is var (status, reply))
+            {
+                if (reply != null) { res.StatusCode = status; await Write(res, reply); }
+                return;
+            }
             if (path == "/setup/apps" && req.HttpMethod == "GET")
             {
 #if !WINDOWS

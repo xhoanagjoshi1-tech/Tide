@@ -11,15 +11,15 @@ partial class Store
         (long)Run($"SELECT COUNT(*) FROM snapshots WHERE {InPeriod}", Day(first), Day(last.AddDays(1))).ExecuteScalar()!;
 
     public int DeletePeriod(DateTime first, DateTime last) =>
-        Delete(InPeriod, "started_at < $p1 AND ended_at >= $p0", Day(first), Day(last.AddDays(1)));
+        Delete(InPeriod, "started_at < $p1 AND ended_at >= $p0", ChatsOfPeriod, Day(first), Day(last.AddDays(1)));
 
     public int ApplyRetention(int days) => days <= 0 ? 0 :
-        Delete("last_seen_at < $p0", "ended_at < $p0", Day(DateTime.Today.AddDays(-days)), "");
+        Delete("last_seen_at < $p0", "ended_at < $p0", ChatsTooOld, Day(DateTime.Today.AddDays(-days)), "");
 
     const string KeepSecure = "INSERT INTO snapshots_search(snapshots_search, rank) VALUES('secure-delete', 1);";
     const string DeleteFast = "INSERT INTO snapshots_search(snapshots_search, rank) VALUES('secure-delete', 0);";
 
-    int Delete(string captures, string activity, string from, string until)
+    int Delete(string captures, string activity, string chats, string from, string until)
     {
         int deleted;
         using (var tx = db.BeginTransaction())
@@ -35,12 +35,14 @@ partial class Store
             deleted = Run($"DELETE FROM snapshots WHERE {captures}", from, until).ExecuteNonQuery();
             if (many) Run("INSERT INTO snapshots_search(snapshots_search) VALUES('optimize');" + KeepSecure).ExecuteNonQuery();
             var tracked = Run($"DELETE FROM activity WHERE {activity}", from, until).ExecuteNonQuery();
+            // Conversations that used a deleted capture go with it. These used the time of the period, or are too old themselves.
+            var talked = Run($"DELETE FROM chats WHERE {chats}", from, until).ExecuteNonQuery();
             // Names taken only from the deleted text go with it. Entities the user described stay.
             foreach (var id in affected)
                 Run("DELETE FROM entities WHERE id=$p0 AND summary='' AND NOT EXISTS (SELECT 1 FROM snapshot_entities WHERE entity_id=$p0)", id).ExecuteNonQuery();
             if (deleted + tracked > 0) Run("DELETE FROM summaries").ExecuteNonQuery();
             tx.Commit();
-            if (deleted + tracked == 0) return 0;
+            if (deleted + tracked + talked == 0) return 0;
         }
         Run("PRAGMA wal_checkpoint(TRUNCATE)").ExecuteNonQuery();
         return deleted;

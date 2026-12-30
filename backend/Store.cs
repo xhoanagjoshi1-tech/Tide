@@ -52,7 +52,7 @@ partial class Store : IDisposable
               level TEXT NOT NULL, period TEXT NOT NULL, text TEXT NOT NULL,
               generated_at TEXT NOT NULL, PRIMARY KEY(level, period));
             CREATE TABLE IF NOT EXISTS searches(day TEXT PRIMARY KEY, count INTEGER NOT NULL);
-            """).ExecuteNonQuery();
+            """ + ChatTables).ExecuteNonQuery();
         Upgrade();
     }
 
@@ -216,7 +216,7 @@ partial class Store : IDisposable
     {
         using (var tx = db.BeginTransaction())
         {
-            Run("DELETE FROM tasks; DELETE FROM searches; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshot_passages; DELETE FROM passages;").ExecuteNonQuery();
+            Run("DELETE FROM tasks; DELETE FROM searches; DELETE FROM chats; DELETE FROM chat_questions; DELETE FROM snapshot_entities; DELETE FROM activity; DELETE FROM summaries; DELETE FROM entities; DELETE FROM snapshot_passages; DELETE FROM passages;").ExecuteNonQuery();
             Run(DeleteFast + "DELETE FROM snapshots; INSERT INTO snapshots_search(snapshots_search) VALUES('delete-all');" + KeepSecure).ExecuteNonQuery();
             tx.Commit();
         }

@@ -71,7 +71,7 @@
         <h3>Fshi një periudhë</h3>
         <div class="field"><input type="date" id="deleteFrom" aria-label="Nga data"><input type="date" id="deleteTo" aria-label="Deri më"></div>
         <button class="hold" id="deletePeriod"><span></span></button>
-        <small>Fshihen kapjet dhe koha e gjurmuar. Nuk mund të kthehen.</small>
+        <small>Fshihen kapjet, koha e gjurmuar dhe bisedat që i përdorën. Nuk mund të kthehen.</small>
       </div>
       <div class="cloud">
         <h2>Kërkimi sipas kuptimit</h2>
@@ -79,6 +79,27 @@
         <button class="tank liq" id="getModel"><span></span></button>
         <small id="modelState" aria-live="polite"></small>
         <button class="pill liq" id="dropModel" hidden></button>
+      </div>
+      <div class="cloud">
+        <h2>Biseda me arkivin</h2>
+        <p>Pyet me fjalët e tua dhe merr një përgjigje me burime. E shkruan Claude, një shërbim i Anthropic në internet, prandaj një pjesë e arkivit del nga ky kompjuter:</p>
+        <ul class="facts" id="chatFacts">
+          <li>Dërgohen pyetja, biseda para saj dhe vetëm pjesët që gjen kërkimi. Nën çdo përgjigje sheh fjalë për fjalë çfarë doli nga arkivi.</li>
+          <li>Emrat, emailet dhe telefonat dërgohen siç janë. Fjalëkalimet, kartat, IBAN-et dhe numrat personalë që Tide i njeh mbeten të fshehur.</li>
+          <li>WhatsApp, Signal, Telegram, Viber dhe Messenger nuk dërgohen, nëse nuk i lejon vetë te Cilësimet. Faqet e tyre në shfletues përjashtohen te Privatësia.</li>
+          <li>Anthropic zakonisht i fshin tekstet brenda 30 ditësh. Mund t’i mbajë më gjatë kur e kërkon ligji ose kur duken si shkelje e rregullave të përdorimit.</li>
+          <li>Pyetjet paguhen nga kredia jote te Claude Console.</li>
+        </ul>
+        <div class="line"><span>Lejo pyetjet te Claude<small id="askedToday"></small></span><button class="switch" id="chatAllowed" role="switch" aria-label="Lejo pyetjet te Claude"><i></i></button></div>
+        <h3>Çelësi nga Claude Console</h3>
+        <form class="field" id="chatKey"><input type="password" placeholder="sk-ant-…" aria-label="Çelësi nga Claude Console" autocomplete="off"><button class="pill liq">Ruaje</button></form>
+        <div class="line" id="keptKey" hidden><span></span><button class="pill liq">Hiqe</button></div>
+        <h3>Programe që mund të dërgohen</h3>
+        <div id="chatApps"></div>
+        <h3>Pyetje në ditë, më së shumti</h3>
+        <div class="segments" id="chatLimit" role="radiogroup" aria-label="Pyetje në ditë, më së shumti"></div>
+        <div class="ways" id="keptChats" hidden><button class="pill liq" id="showChats">Shiko bisedat</button><button class="pill liq" id="dropChats">Fshi të gjitha</button></div>
+        <div class="confirm" id="dropChatsConfirm" role="alert" hidden><p>Të gjitha bisedat do të fshihen përgjithmonë. Kujtimet mbeten.</p><button class="danger liq">Po, fshiji</button><button class="pill liq">Lëri</button></div>
       </div>
       <div class="cloud">
         <h2>Programi</h2>
@@ -130,7 +151,11 @@
 </main>
 
 <nav id="gauge" aria-label="Ku je"><div></div><label>Zgjidh ditën<input type="date" id="pickDay"></label></nav>
-<div id="found" hidden><div id="findings" role="region" aria-live="polite" aria-label="Gjetjet"></div></div>
+<div id="found" hidden>
+  <div id="ask"><button class="warm liq" id="askTide">Pyet Tide</button><span>Përgjigje me fjalë, me burimet nga arkivi yt</span><button class="pill liq" id="openChats" hidden>Bisedat</button></div>
+  <section id="chat" aria-label="Biseda me arkivin" hidden></section>
+  <div id="findings" role="region" aria-live="polite" aria-label="Gjetjet"></div>
+</div>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Pamja e hapur"><button id="closeSheet" class="liq">Mbyll</button><article id="sheetText"></article></div>
 <div id="toast" role="status"><span></span><button>Ktheje</button></div>
 <div id="effects" aria-hidden="true"></div>

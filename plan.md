@@ -45,7 +45,7 @@ tide wipe
 
 ## Mjetet MCP
 
-`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/counts`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/app`, `/app/look`, `/app/restart`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
+`tide daemon` nis kapjen e vazhdueshme dhe API-n HTTP vetëm në loopback (`127.0.0.1`). Tokeni krijohet te `%LOCALAPPDATA%\Tide\api-token`; porta efektive ruhet te `%LOCALAPPDATA%\Tide\effective-port`. API-ja kërkon `Authorization: Bearer <token>` dhe ofron `/health`, `/search`, `/snapshots`, `/wiki/search`, `/wiki/entities`, `/wiki/page`, `/wiki/entity`, `/chronicle`, `/time/report`, `/recent-activity`, `/memories`, `/memory`, `/memory/delete`, `/find`, `/time`, `/counts`, `/wiki/topics`, `/wiki/topic/delete`, `/home`, `/tasks`, `/meaning`, `/meaning/install`, `/meaning/remove`, `/chat`, `/chat/settings`, `/chat/key`, `/chat/ask`, `/chats`, `/chats/open`, `/chats/delete`, `/app`, `/app/look`, `/app/restart`, `/privacy`, `/archive/older`, `/archive/count` dhe `/archive/delete`.
 
 API-ja përgjigjet vetëm kur kërkesa vjen me adresën `127.0.0.1` ose `localhost` dhe portën e saj. Kërkesat trajtohen njëkohësisht, ndaj një fshirje e madhe nuk i ndal të tjerat.
 
@@ -68,6 +68,7 @@ Kopja e instaluar kërkon version të ri te GitHub Releases një minutë pas nis
 ## Gjendja dhe kufijtë
 
 - Arkivi, kërkimi, lidhjet bazë të entiteteve dhe raportet e aktivitetit ruhen lokalisht.
+- Biseda me arkivin është e fikur derisa ta lejojë personi. Atëherë pyetja dhe pjesët që gjen kërkimi i dërgohen Claude ([çfarë del nga kompjuteri](README.md#questions-to-the-archive)). `/chat/ask` e jep përgjigjen pjesë-pjesë, një rresht JSON për secilën. Cilësia e përgjigjeve nuk është provuar ende me modelin e vërtetë.
 - Kërkimi me fjalë njeh format e zakonshme të emrave në shqip, jo çdo folje ose trajtë të parregullt. Kërkimi sipas kuptimit kërkon [modelin që shkarkohet te Cilësimet](README.md#search-by-meaning).
 - Pa një model lokal të konfiguruar, përmbledhjet janë përmbledhje të strukturuara të kapjeve, jo përmbledhje semantike.
 - Përmbledhjet semantike mund të aktivizohen me Ollama lokal duke vendosur `TIDE_OLLAMA_MODEL` (p.sh. modelin që përdoruesi ka instaluar). Mund të caktohet edhe `TIDE_OLLAMA_URL`; Tide pranon vetëm adresa loopback për këtë lidhje. Nëse modeli nuk përgjigjet, Tide kthehet te përmbledhja faktike e strukturuar.
